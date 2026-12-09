@@ -21,20 +21,21 @@ class PocketLogSimulatePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final simulator = PocketLogScope.toolOf(context).network.simulator;
     final colors = Theme.of(context).colorScheme;
+    final strings = PocketLogScope.stringsOf(context);
     return ListenableBuilder(
       listenable: simulator.changes,
       builder: (context, _) => PocketLogPage(
-        title: const Text('Simulate Network'),
+        title: Text(strings.simulateTitle),
         actions: [
           if (simulator.isActive)
             IconButton(
-              tooltip: 'Turn everything off',
+              tooltip: strings.turnEverythingOff,
               onPressed: simulator.reset,
               icon: Icon(Icons.restart_alt_rounded, color: colors.error),
             ),
         ],
         floatingActionButton: FloatingActionButton.small(
-          tooltip: 'Add rule',
+          tooltip: strings.addRule,
           onPressed: () async {
             final rule = await Navigator.of(context).push(
               MaterialPageRoute<PocketLogSimulationRule>(
@@ -50,14 +51,14 @@ class PocketLogSimulatePage extends StatelessWidget {
             children: [
               SwitchListTile(
                 secondary: const Icon(Icons.wifi_off_rounded),
-                title: const Text('Offline'),
-                subtitle: const Text('Every request fails to connect'),
+                title: Text(strings.offline),
+                subtitle: Text(strings.offlineHint),
                 value: simulator.offline.value,
                 onChanged: (value) => simulator.offline.value = value,
               ),
               ListTile(
                 leading: const Icon(Icons.hourglass_bottom_rounded),
-                title: const Text('Delay every request'),
+                title: Text(strings.delayEveryRequest),
                 subtitle: Wrap(
                   spacing: 6,
                   children: [
@@ -65,7 +66,7 @@ class PocketLogSimulatePage extends StatelessWidget {
                       ChoiceChip(
                         label: Text(
                           ms == 0
-                              ? 'None'
+                              ? strings.none
                               : formatDuration(Duration(milliseconds: ms)),
                         ),
                         selected: simulator.delay.value.inMilliseconds == ms,
@@ -80,7 +81,7 @@ class PocketLogSimulatePage extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                 child: Text(
-                  'Rules',
+                  strings.rules,
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
@@ -88,7 +89,7 @@ class PocketLogSimulatePage extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                   child: Text(
-                    'Add a rule to fake an error or slow down one endpoint.',
+                    strings.noRules,
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                 ),
@@ -111,14 +112,15 @@ class _RuleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rule = simulator.rules[index];
+    final strings = PocketLogScope.stringsOf(context);
     return Dismissible(
       key: ObjectKey(rule),
       onDismissed: (_) => simulator.rules.remove(rule),
       child: SwitchListTile(
         title: Text(
-          '${rule.method ?? 'ANY'}  ${rule.pattern.isEmpty ? 'every URL' : rule.pattern}',
+          '${rule.method ?? strings.anyMethod}  ${rule.pattern.isEmpty ? strings.everyUrl : rule.pattern}',
         ),
-        subtitle: Text(rule.label.isEmpty ? 'does nothing' : rule.label),
+        subtitle: Text(rule.label.isEmpty ? strings.doesNothing : rule.label),
         value: rule.enabled,
         onChanged: (value) {
           simulator.rules
@@ -188,10 +190,11 @@ class _RuleEditorState extends State<_RuleEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = PocketLogScope.stringsOf(context);
     return PocketLogPage(
-      title: const Text('New Rule'),
+      title: Text(strings.newRule),
       actions: [
-        TextButton(onPressed: _save, child: const Text('Add')),
+        TextButton(onPressed: _save, child: Text(strings.add)),
       ],
       slivers: [
         SliverPadding(
@@ -201,19 +204,19 @@ class _RuleEditorState extends State<_RuleEditor> {
               TextField(
                 controller: _pattern,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'URL contains',
-                  hintText: '/login  (empty: every request)',
+                decoration: InputDecoration(
+                  labelText: strings.urlContains,
+                  hintText: strings.urlContainsHint,
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('Method'),
+              Text(strings.method),
               Wrap(
                 spacing: 6,
                 children: [
                   for (final method in _methods)
                     ChoiceChip(
-                      label: Text(method ?? 'Any'),
+                      label: Text(method ?? strings.any),
                       selected: _method == method,
                       onSelected: (_) => setState(() => _method = method),
                     ),
@@ -223,8 +226,8 @@ class _RuleEditorState extends State<_RuleEditor> {
               TextField(
                 controller: _status,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Answer with status (optional)',
+                decoration: InputDecoration(
+                  labelText: strings.answerWithStatus,
                   hintText: '500',
                 ),
               ),
@@ -247,17 +250,16 @@ class _RuleEditorState extends State<_RuleEditor> {
                   maxLines: 8,
                   style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
                   decoration: InputDecoration(
-                    labelText: 'Answer with body (optional)',
+                    labelText: strings.answerWithBody,
                     hintText: '{"items": []}',
-                    helperText: _bodyIsText
-                        ? 'Not valid JSON: sent as text'
-                        : 'JSON or text. Without a status, answers 200.',
+                    helperText:
+                        _bodyIsText ? strings.bodyIsText : strings.bodyHint,
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              Text(
-                  'Extra delay: ${formatDuration(Duration(milliseconds: _delayMs))}'),
+              Text(strings.extraDelay(
+                  formatDuration(Duration(milliseconds: _delayMs)))),
               Slider(
                 value: _delayMs.toDouble(),
                 max: 10000,
@@ -267,8 +269,8 @@ class _RuleEditorState extends State<_RuleEditor> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Offline'),
-                subtitle: const Text('Fail to connect'),
+                title: Text(strings.offline),
+                subtitle: Text(strings.offlineRuleHint),
                 value: _offline,
                 onChanged: (value) => setState(() => _offline = value),
               ),

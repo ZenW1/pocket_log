@@ -33,6 +33,7 @@ export 'src/network/simulator.dart'
     show PocketLogSimulation, PocketLogSimulationRule, PocketLogSimulator;
 export 'src/ui/pocket_log_item.dart' show PocketLogFeature, PocketLogItem;
 export 'src/ui/pocket_log_overlay.dart' show PocketLogOverlay;
+export 'src/ui/pocket_log_strings.dart' show PocketLogStrings;
 export 'src/ui/pocket_log_style.dart'
     show
         PocketLogButtonStyle,

@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 
 import '../pocket_log_controller.dart';
 import 'pocket_log_item.dart';
+import 'pocket_log_strings.dart';
 import 'pocket_log_style.dart';
 import 'pages/home_page.dart';
 import 'widgets/pocket_log_scope.dart';
@@ -42,7 +43,8 @@ class PocketLogOverlay extends StatefulWidget {
     this.items = const [],
     this.features = PocketLogFeature.values,
     this.appInfo,
-    this.title = 'Developer Tools',
+    this.title,
+    this.strings = const PocketLogStrings(),
     this.style = const PocketLogStyle(),
     this.shortcuts = defaultShortcuts,
   });
@@ -75,7 +77,10 @@ class PocketLogOverlay extends StatefulWidget {
   final Map<String, Object?> Function()? appInfo;
 
   /// The heading of the panel's home page.
-  final String title;
+  final String? title;
+
+  /// The panel's text; English by default. See [PocketLogStrings].
+  final PocketLogStrings strings;
 
   /// How the button and panel look. See [PocketLogStyle].
   final PocketLogStyle style;
@@ -221,6 +226,7 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
         request.feature!,
         tool: _tool,
         appInfo: widget.appInfo,
+        strings: widget.strings,
       )?.pageBuilder;
 
   /// Android's back button steps back inside the panel, then closes it,
@@ -356,7 +362,7 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
   Widget _navigator(PocketLog tool) {
     Route<void> home() => MaterialPageRoute<void>(
           builder: (_) => PocketLogHomePage(
-            title: widget.title,
+            title: widget.title ?? widget.strings.title,
             features: widget.features,
             items: widget.items,
             appInfo: widget.appInfo,
@@ -426,6 +432,7 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
               snapSizes: snaps,
               builder: (context, scrollController) => PocketLogScope(
                 tool: tool,
+                strings: widget.strings,
                 scrollController: scrollController,
                 child: MediaQuery.removePadding(
                   context: context,
@@ -445,6 +452,7 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
               .animate(curved),
           child: PocketLogScope(
             tool: tool,
+            strings: widget.strings,
             scrollController: null,
             child: Material(child: _navigator(tool)),
           ),
@@ -461,6 +469,7 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
               height: size.height,
               child: PocketLogScope(
                 tool: tool,
+                strings: widget.strings,
                 scrollController: null,
                 child: MediaQuery.removePadding(
                   context: context,

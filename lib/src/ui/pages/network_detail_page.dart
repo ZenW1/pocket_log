@@ -8,6 +8,7 @@ import '../../network/network_log_entry.dart';
 import '../widgets/pocket_log_page.dart';
 import '../widgets/json_view.dart';
 import '../widgets/network_log_tile.dart';
+import '../widgets/pocket_log_scope.dart';
 
 /// Everything one entry recorded: headers, bodies, error and call site.
 class PocketLogNetworkDetailPage extends StatelessWidget {
@@ -20,7 +21,8 @@ class PocketLogNetworkDetailPage extends StatelessWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('Copied $what')));
+      ..showSnackBar(SnackBar(
+          content: Text(PocketLogScope.stringsOf(context).copied(what))));
   }
 
   Future<void> _resend(BuildContext context, HttpLogEntry entry) async {
@@ -28,7 +30,7 @@ class PocketLogNetworkDetailPage extends StatelessWidget {
     void say(String text) => messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
-    say('Sent again; the new entry is at the top of the list');
+    say(PocketLogScope.stringsOf(context).sentAgain);
     try {
       await entry.resend!();
     } catch (_) {
@@ -39,31 +41,32 @@ class PocketLogNetworkDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final entry = this.entry;
+    final strings = PocketLogScope.stringsOf(context);
     return PocketLogPage(
-      title: const Text('Request Info'),
+      title: Text(strings.requestInfo),
       actions: [
         if (entry is HttpLogEntry && entry.resend != null)
           IconButton(
-            tooltip: 'Resend',
+            tooltip: strings.resend,
             icon: const Icon(Icons.replay_rounded),
             onPressed: () => _resend(context, entry),
           ),
         PopupMenuButton<String>(
           icon: const Icon(Icons.copy_rounded),
-          tooltip: 'Copy',
+          tooltip: strings.copy,
           onSelected: (value) => switch (value) {
             'curl' when entry is HttpLogEntry => _copy(
                 context,
                 entry.toCurl(),
-                'as cURL',
+                'cURL',
               ),
-            _ => _copy(context, entry.toMarkdown(), 'as Markdown'),
+            _ => _copy(context, entry.toMarkdown(), 'Markdown'),
           },
           itemBuilder: (_) => [
-            const PopupMenuItem(
-                value: 'markdown', child: Text('Copy as Markdown')),
+            PopupMenuItem(
+                value: 'markdown', child: Text(strings.copyAsMarkdown)),
             if (entry is HttpLogEntry)
-              const PopupMenuItem(value: 'curl', child: Text('Copy as cURL')),
+              PopupMenuItem(value: 'curl', child: Text(strings.copyAsCurl)),
           ],
         ),
       ],
@@ -90,10 +93,11 @@ class PocketLogNetworkDetailPage extends StatelessWidget {
   List<Widget> _sections(BuildContext context) {
     final entry = this.entry;
     final error = entry.error;
+    final strings = PocketLogScope.stringsOf(context);
     return [
       if (error != null)
         _Section(
-          title: 'Error',
+          title: strings.error,
           tint: Theme.of(context).colorScheme.error,
           child: SelectableText(
             error,
@@ -106,45 +110,49 @@ class PocketLogNetworkDetailPage extends StatelessWidget {
       ...switch (entry) {
         HttpLogEntry() => [
             _Section(
-              title: 'Request headers',
+              title: strings.requestHeaders,
               collapsed: true,
               child: JsonView(value: entry.requestHeaders),
             ),
             _Section(
-                title: 'Request body', child: JsonView(value: entry.payload)),
+                title: strings.requestBody,
+                child: JsonView(value: entry.payload)),
             if (entry.responseHeaders != null)
               _Section(
-                title: 'Response headers',
+                title: strings.responseHeaders,
                 collapsed: true,
                 child: JsonView(value: entry.responseHeaders),
               ),
             _Section(
-              title: 'Response body',
+              title: strings.responseBody,
               child: entry.isPending
-                  ? const Text('Waiting for the answer…')
+                  ? Text(strings.waitingForAnswerLong)
                   : JsonView(value: entry.response),
             ),
           ],
         SocketRequestLogEntry() => [
             _Section(
-                title: 'Namespace', child: SelectableText(entry.namespace)),
+                title: strings.namespace,
+                child: SelectableText(entry.namespace)),
             _Section(
-                title: 'Request body', child: JsonView(value: entry.payload)),
+                title: strings.requestBody,
+                child: JsonView(value: entry.payload)),
             _Section(
-              title: 'Response body',
+              title: strings.responseBody,
               child: entry.isPending
-                  ? const Text('Waiting for the answer…')
+                  ? Text(strings.waitingForAnswerLong)
                   : JsonView(value: entry.response),
             ),
           ],
         EventLogEntry() => [
             _Section(
-                title: 'Received data', child: JsonView(value: entry.data)),
+                title: strings.receivedData,
+                child: JsonView(value: entry.data)),
           ],
       },
       if (entry.callSite case final callSite?)
         _Section(
-          title: 'Call site',
+          title: strings.callSite,
           collapsed: true,
           child: SelectableText(
             callSite,

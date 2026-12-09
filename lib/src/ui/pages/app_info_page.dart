@@ -51,18 +51,19 @@ class PocketLogAppInfoPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = _collect(context);
+    final strings = PocketLogScope.stringsOf(context);
     return PocketLogPage(
-      title: const Text('App Info'),
+      title: Text(strings.appInfo),
       actions: [
         IconButton(
-          tooltip: 'Copy',
+          tooltip: strings.copy,
           icon: const Icon(Icons.copy_rounded),
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: prettyJson(data)));
             if (!context.mounted) return;
             ScaffoldMessenger.maybeOf(context)
               ?..hideCurrentSnackBar()
-              ..showSnackBar(const SnackBar(content: Text('Copied app info')));
+              ..showSnackBar(SnackBar(content: Text(strings.copiedAppInfo)));
           },
         ),
       ],

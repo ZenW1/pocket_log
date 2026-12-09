@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../pocket_log_controller.dart';
 import '../pocket_log_item.dart';
+import '../pocket_log_strings.dart';
 import '../pocket_log_style.dart';
 import '../widgets/pocket_log_scope.dart';
 import 'app_info_page.dart';
@@ -19,29 +20,30 @@ PocketLogItem? pocketLogFeatureItem(
   PocketLogFeature feature, {
   required PocketLog tool,
   Map<String, Object?> Function()? appInfo,
+  PocketLogStrings strings = const PocketLogStrings(),
 }) {
   return switch (feature) {
     PocketLogFeature.network => PocketLogItem(
         icon: Icons.swap_vert_rounded,
-        title: 'Network',
+        title: strings.network,
         color: const Color(0xFFF44336),
         pageBuilder: (_) => const PocketLogNetworkPage(),
       ),
     PocketLogFeature.simulate => PocketLogItem(
         icon: Icons.network_check_rounded,
-        title: 'Simulate',
+        title: strings.simulate,
         color: const Color(0xFF7E57C2),
         pageBuilder: (_) => const PocketLogSimulatePage(),
       ),
     PocketLogFeature.console => PocketLogItem(
         icon: Icons.terminal_rounded,
-        title: 'Console',
+        title: strings.console,
         color: const Color(0xFF455A64),
         pageBuilder: (_) => const PocketLogConsolePage(),
       ),
     PocketLogFeature.navigation => PocketLogItem(
         icon: Icons.layers_outlined,
-        title: 'Routes',
+        title: strings.routes,
         color: const Color(0xFFF43484),
         pageBuilder: (_) => const PocketLogNavigationPage(),
       ),
@@ -49,13 +51,13 @@ PocketLogItem? pocketLogFeatureItem(
         ? null
         : PocketLogItem(
             icon: Icons.info_outline_rounded,
-            title: 'App Info',
+            title: strings.appInfo,
             color: const Color(0xFFF48C37),
             pageBuilder: (_) => PocketLogAppInfoPage(info: appInfo),
           ),
     PocketLogFeature.hideButton => PocketLogItem(
         icon: Icons.visibility_off_outlined,
-        title: 'Hide Debug Tool',
+        title: strings.hideTool,
         color: const Color(0xFF5D4037),
         onTap: (_) => tool.hideButton(),
       ),
@@ -83,9 +85,9 @@ class PocketLogHomePage extends StatelessWidget {
   final bool showTitle;
   final double tileExtent;
 
-  List<PocketLogItem> _tiles(PocketLog tool) {
+  List<PocketLogItem> _tiles(PocketLog tool, PocketLogStrings strings) {
     PocketLogItem? item(PocketLogFeature f) =>
-        pocketLogFeatureItem(f, tool: tool, appInfo: appInfo);
+        pocketLogFeatureItem(f, tool: tool, appInfo: appInfo, strings: strings);
     return [
       for (final f in features)
         if (f != PocketLogFeature.hideButton)
@@ -99,7 +101,10 @@ class PocketLogHomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tiles = _tiles(PocketLogScope.toolOf(context));
+    final tiles = _tiles(
+      PocketLogScope.toolOf(context),
+      PocketLogScope.stringsOf(context),
+    );
     return Scaffold(
       body: CustomScrollView(
         controller: PocketLogScope.scrollControllerOf(context),
@@ -157,6 +162,8 @@ void _activate(BuildContext context, PocketLogItem item) {
   }
   final tool = PocketLogScope.toolOf(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
+  // Read now: the panel may be gone once the tool has run.
+  final strings = PocketLogScope.stringsOf(context);
   // Close first, so an action that navigates the app does it in the open.
   if (item.closeOnTap) tool.close();
   try {
@@ -164,7 +171,11 @@ void _activate(BuildContext context, PocketLogItem item) {
   } catch (error, stack) {
     tool.console.log('"${item.title}" failed: $error\n$stack', isError: true);
     messenger?.showSnackBar(
-      SnackBar(content: Text('"${item.title}" failed: $error')),
+      SnackBar(
+        content: Text(
+          strings.toolFailed(item.title, error),
+        ),
+      ),
     );
   }
 }

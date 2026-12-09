@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../../pocket_log_controller.dart';
+import '../pocket_log_strings.dart';
 
 /// Gives every page inside the debug sheet its tool and the sheet's scroll
 /// controller, so dragging a page's list also drags the sheet.
@@ -12,10 +13,14 @@ class PocketLogScope extends InheritedWidget {
     super.key,
     required this.tool,
     required this.scrollController,
+    this.strings = const PocketLogStrings(),
     required super.child,
   });
 
   final PocketLog tool;
+
+  /// The panel's text.
+  final PocketLogStrings strings;
   final ScrollController? scrollController;
 
   static PocketLogScope? _maybeOf(BuildContext context) =>
@@ -25,6 +30,10 @@ class PocketLogScope extends InheritedWidget {
   static PocketLog toolOf(BuildContext context) =>
       _maybeOf(context)?.tool ?? PocketLog.instance;
 
+  /// The panel's text, or the English defaults outside the sheet.
+  static PocketLogStrings stringsOf(BuildContext context) =>
+      _maybeOf(context)?.strings ?? const PocketLogStrings();
+
   /// The sheet's scroll controller, or `null` outside the sheet. Pass it to a
   /// page's main scroll view.
   static ScrollController? scrollControllerOf(BuildContext context) =>
@@ -32,5 +41,7 @@ class PocketLogScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(PocketLogScope oldWidget) =>
-      tool != oldWidget.tool || scrollController != oldWidget.scrollController;
+      tool != oldWidget.tool ||
+      scrollController != oldWidget.scrollController ||
+      strings != oldWidget.strings;
 }

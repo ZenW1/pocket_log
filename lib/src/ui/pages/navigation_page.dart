@@ -14,22 +14,22 @@ class PocketLogNavigationPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final observer = PocketLogScope.toolOf(context).navigatorObserver;
     final colors = Theme.of(context).colorScheme;
+    final strings = PocketLogScope.stringsOf(context);
     return PocketLogPage(
-      title: const Text('Routes'),
+      title: Text(strings.routes),
       slivers: [
         ListenableBuilder(
           listenable: observer.routes,
           builder: (context, _) {
             final routes = observer.routes.items.reversed.toList();
             if (routes.isEmpty) {
-              return const SliverFillRemaining(
+              return SliverFillRemaining(
                 hasScrollBody: false,
                 child: Center(
                   child: Padding(
-                    padding: EdgeInsets.all(24),
+                    padding: const EdgeInsets.all(24),
                     child: Text(
-                      'No routes tracked.\n\nAdd PocketLog.instance'
-                      '.navigatorObserver to your app\'s navigatorObservers.',
+                      strings.noRoutes,
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -54,9 +54,11 @@ class PocketLogNavigationPage extends StatelessWidget {
                         color: colors.primary,
                       ),
                       title: Text(observer.labelOf(route)),
-                      subtitle: Text(isOverlay ? 'Dialog / sheet' : 'Page'),
+                      subtitle: Text(
+                          isOverlay ? strings.dialogOrSheet : strings.page),
                       trailing: index == 0
-                          ? Text('Top', style: TextStyle(color: colors.primary))
+                          ? Text(strings.top,
+                              style: TextStyle(color: colors.primary))
                           : null,
                     ),
                   );

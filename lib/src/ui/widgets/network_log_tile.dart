@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../network/network_filter.dart';
 import '../../network/network_log_entry.dart';
 import 'format.dart';
+import 'pocket_log_scope.dart';
 
 /// One entry of the network list: what was called, from which screen, and
 /// how it went.
@@ -37,6 +38,7 @@ class NetworkLogTile extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final entry = this.entry;
+    final strings = PocketLogScope.stringsOf(context);
     final colors = Theme.of(context).colorScheme;
     final muted = colors.onSurfaceVariant;
     final tint = entry.hasError
@@ -55,40 +57,43 @@ class NetworkLogTile extends StatelessWidget {
 
     final rows = <TextSpan>[
       if (entry is HttpLogEntry && entry.graphQL != null)
-        field('GraphQL: ', entry.graphQL!.label, Colors.purple),
+        field(strings.graphQLLabel, entry.graphQL!.label, Colors.purple),
       switch (entry) {
         HttpLogEntry() => field('[${entry.method}] ', entry.url, Colors.blue),
-        SocketRequestLogEntry() => field('Event: ', entry.event, Colors.blue),
+        SocketRequestLogEntry() =>
+          field(strings.eventLabel, entry.event, Colors.blue),
         EventLogEntry() => field(
-            'Event: ',
+            strings.eventLabel,
             '${entry.event}  (${entry.source})',
             Colors.blue,
           ),
       },
-      field('Page: ', entry.pageName, Colors.orange),
+      field(strings.pageLabel, entry.pageName, Colors.orange),
       if (entry is HttpLogEntry && entry.statusCode != null)
         field(
-          'Status: ',
+          strings.statusLabel,
           '${entry.statusCode}',
           entry.statusCode! >= 400 ? colors.error : Colors.green,
         ),
       if (entry is EventLogEntry)
-        field('Received at: ', formatClock(entry.receivedAt), Colors.blue)
+        field(
+            strings.receivedAtLabel, formatClock(entry.receivedAt), Colors.blue)
       else
-        field('Sent at: ', formatClock(entry.timestamp), Colors.blue),
+        field(strings.sentAtLabel, formatClock(entry.timestamp), Colors.blue),
       if (PocketLogNetworkStats.durationOf(entry) case final duration?)
-        field('Took: ', formatDuration(duration), Colors.pinkAccent)
+        field(strings.tookLabel, formatDuration(duration), Colors.pinkAccent)
       else if (entry.isPending)
-        TextSpan(text: '(waiting for answer)', style: TextStyle(color: muted)),
+        TextSpan(
+            text: strings.waitingForAnswer, style: TextStyle(color: muted)),
       if (entry is HttpLogEntry && entry.simulation != null)
-        field('Simulated: ', entry.simulation, Colors.deepPurple),
+        field(strings.simulatedLabel, entry.simulation, Colors.deepPurple),
       if (entry.restored)
         TextSpan(
-          text: 'From the previous session',
+          text: strings.fromPreviousSession,
           style: TextStyle(color: muted, fontStyle: FontStyle.italic),
         ),
       if (entry.error case final error?)
-        field('Error: ', error.split('\n').first, colors.error),
+        field(strings.errorLabel, error.split('\n').first, colors.error),
     ];
 
     return GestureDetector(
@@ -144,7 +149,8 @@ class NetworkLogTile extends StatelessWidget {
                         ),
                         EverySecond(
                           builder: (context) => Text(
-                            '${formatDuration(DateTime.now().difference(entry.timestamp))} ago',
+                            strings.ago(formatDuration(
+                                DateTime.now().difference(entry.timestamp))),
                             style: small.copyWith(color: Colors.orange),
                           ),
                         ),

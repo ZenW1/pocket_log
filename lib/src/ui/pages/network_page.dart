@@ -35,6 +35,7 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
 
   void _confirmHide(BuildContext context, NetworkLogEntry entry) {
     final logger = PocketLogScope.toolOf(context).network;
+    final strings = PocketLogScope.stringsOf(context);
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(
@@ -43,8 +44,8 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
             Icons.visibility_off_outlined,
             color: Theme.of(sheetContext).colorScheme.error,
           ),
-          title: Text('Hide ${entry.key.name}'),
-          subtitle: const Text('Hides every entry of this kind'),
+          title: Text(strings.hide(entry.key.name)),
+          subtitle: Text(strings.hidesEveryEntry),
           onTap: () {
             logger.hide(entry.key);
             Navigator.of(sheetContext).pop();
@@ -66,12 +67,13 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
   Widget build(BuildContext context) {
     final logger = PocketLogScope.toolOf(context).network;
     final colors = Theme.of(context).colorScheme;
+    final strings = PocketLogScope.stringsOf(context);
     return PocketLogPage(
       title: TextField(
         controller: _search,
         textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
-          hintText: 'Search',
+          hintText: strings.search,
           isDense: true,
           filled: true,
           prefixIcon: const Icon(Icons.search),
@@ -93,14 +95,14 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
       actions: [
         _ExportMenu(tool: PocketLogScope.toolOf(context)),
         IconButton(
-          tooltip: 'Hidden entries',
+          tooltip: strings.hiddenEntries,
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const _HiddenLogsPage()),
           ),
           icon: Icon(Icons.filter_alt_off_outlined, color: colors.primary),
         ),
         IconButton(
-          tooltip: 'Clear',
+          tooltip: strings.clear,
           onPressed: logger.clear,
           icon: Icon(Icons.delete_outline_rounded, color: colors.error),
         ),
@@ -138,7 +140,9 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
                     hasScrollBody: false,
                     child: Center(
                       child: Text(
-                        visible.isEmpty ? 'No requests yet' : 'No matches',
+                        visible.isEmpty
+                            ? strings.noRequests
+                            : strings.noMatches,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ),
@@ -184,6 +188,7 @@ class _ExportMenu extends StatelessWidget {
 
   Future<void> _run(BuildContext context, String action) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
+    final strings = PocketLogScope.stringsOf(context);
     void say(String text) => messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
@@ -194,28 +199,29 @@ class _ExportMenu extends StatelessWidget {
         await tool.onExport!(file);
       } else {
         await Clipboard.setData(ClipboardData(text: file.content));
-        say('Copied ${file.name}');
+        say(strings.copied(file.name));
       }
     } catch (error) {
-      say('Export failed: $error');
+      say(strings.exportFailed(error));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final canShare = tool.onExport != null;
+    final strings = PocketLogScope.stringsOf(context);
     return PopupMenuButton<String>(
-      tooltip: 'Export',
+      tooltip: strings.export,
       icon: const Icon(Icons.ios_share_rounded),
       onSelected: (action) => _run(context, action),
       itemBuilder: (_) => [
-        if (canShare) ...const [
-          PopupMenuItem(value: 'share_har', child: Text('Share as HAR…')),
-          PopupMenuItem(value: 'share_json', child: Text('Share as JSON…')),
-          PopupMenuDivider(),
+        if (canShare) ...[
+          PopupMenuItem(value: 'share_har', child: Text(strings.shareAsHar)),
+          PopupMenuItem(value: 'share_json', child: Text(strings.shareAsJson)),
+          const PopupMenuDivider(),
         ],
-        const PopupMenuItem(value: 'copy_har', child: Text('Copy as HAR')),
-        const PopupMenuItem(value: 'copy_json', child: Text('Copy as JSON')),
+        PopupMenuItem(value: 'copy_har', child: Text(strings.copyAsHar)),
+        PopupMenuItem(value: 'copy_json', child: Text(strings.copyAsJson)),
       ],
     );
   }
@@ -252,6 +258,7 @@ class _FilterBar extends StatelessWidget {
     }.where((host) => host.isNotEmpty).toList()
       ..sort();
     final stats = PocketLogNetworkStats.of(shown);
+    final strings = PocketLogScope.stringsOf(context);
     final style = TextStyle(fontSize: 11, color: colors.onSurfaceVariant);
 
     Widget chip(String label, bool selected, VoidCallback onTap,
@@ -281,24 +288,25 @@ class _FilterBar extends StatelessWidget {
             children: [
               Text(
                 shown.length == all.length
-                    ? '${stats.count} entries'
-                    : '${stats.count} of ${all.length}',
+                    ? strings.entryCount(stats.count)
+                    : strings.someOf(stats.count, all.length),
                 style: style,
               ),
               if (stats.failed > 0)
-                Text('${stats.failed} failed',
+                Text(strings.failedCount(stats.failed),
                     style: style.copyWith(color: colors.error)),
               if (stats.pending > 0)
-                Text('${stats.pending} pending', style: style),
+                Text(strings.pendingCount(stats.pending), style: style),
               if (stats.average case final average?)
-                Text('avg ${formatDuration(average)}', style: style),
+                Text(strings.average(formatDuration(average)), style: style),
               if (stats.median case final median?)
-                Text('median ${formatDuration(median)}', style: style),
+                Text(strings.median(formatDuration(median)), style: style),
               if (slowest != null)
                 InkWell(
                   onTap: () => onOpen(slowest),
                   child: Text(
-                    'slowest ${formatDuration(PocketLogNetworkStats.durationOf(slowest)!)}',
+                    strings.slowest(formatDuration(
+                        PocketLogNetworkStats.durationOf(slowest)!)),
                     style: style.copyWith(
                       color: colors.primary,
                       decoration: TextDecoration.underline,
@@ -313,14 +321,14 @@ class _FilterBar extends StatelessWidget {
             child: Row(
               children: [
                 chip(
-                  'Errors',
+                  strings.errorsFilter,
                   filter.errorsOnly,
                   () => onChanged(
                       filter.copyWith(errorsOnly: !filter.errorsOnly)),
                   tint: colors.error,
                 ),
                 chip(
-                  'Pending',
+                  strings.pendingFilter,
                   filter.pendingOnly,
                   () => onChanged(
                       filter.copyWith(pendingOnly: !filter.pendingOnly)),
@@ -346,7 +354,7 @@ class _FilterBar extends StatelessWidget {
                     ),
                 if (!filter.isEmpty)
                   IconButton(
-                    tooltip: 'Clear filters',
+                    tooltip: strings.clearFilters,
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.filter_alt_off, size: 18),
                     onPressed: () => onChanged(const PocketLogNetworkFilter()),
@@ -367,11 +375,12 @@ class _HiddenLogsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final logger = PocketLogScope.toolOf(context).network;
     final colors = Theme.of(context).colorScheme;
+    final strings = PocketLogScope.stringsOf(context);
     return PocketLogPage(
-      title: const Text('Hidden Entries'),
+      title: Text(strings.hiddenEntriesTitle),
       actions: [
         IconButton(
-          tooltip: 'Show all',
+          tooltip: strings.showAll,
           onPressed: logger.hiddenKeys.clear,
           icon: Icon(Icons.delete_outline_rounded, color: colors.error),
         ),
@@ -381,9 +390,9 @@ class _HiddenLogsPage extends StatelessWidget {
           list: logger.hiddenKeys,
           builder: (context, keys, _) {
             if (keys.isEmpty) {
-              return const SliverFillRemaining(
+              return SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(child: Text('Nothing hidden')),
+                child: Center(child: Text(strings.nothingHidden)),
               );
             }
             return SliverList.builder(
@@ -395,7 +404,7 @@ class _HiddenLogsPage extends StatelessWidget {
                   title: Text(key.name),
                   subtitle: key.host == null ? null : Text(key.host!),
                   trailing: IconButton(
-                    tooltip: 'Show again',
+                    tooltip: strings.showAgain,
                     onPressed: () => logger.unhide(key),
                     icon: Icon(Icons.close, color: colors.error),
                   ),

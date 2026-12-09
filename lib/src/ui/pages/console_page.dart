@@ -127,6 +127,7 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
   @override
   Widget build(BuildContext context) {
     final console = _console;
+    final strings = PocketLogScope.stringsOf(context);
     return Scaffold(
       backgroundColor: const Color(0xFF111111),
       appBar: AppBar(
@@ -139,7 +140,7 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
                 style: const TextStyle(color: Colors.white),
                 cursorColor: Colors.white,
                 decoration: InputDecoration(
-                  hintText: 'Search logs…',
+                  hintText: strings.searchLogs,
                   hintStyle:
                       TextStyle(color: Colors.white.withValues(alpha: 0.5)),
                   border: InputBorder.none,
@@ -147,7 +148,7 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => _runSearch(),
               )
-            : const Text('Console'),
+            : Text(strings.console),
         actions: [
           if (_searching) ...[
             if (_matches.isNotEmpty)
@@ -158,17 +159,17 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
                 ),
               ),
             IconButton(
-              tooltip: 'Previous match',
+              tooltip: strings.previousMatch,
               icon: const Icon(Icons.keyboard_arrow_up),
               onPressed: _matches.isEmpty ? null : () => _step(-1),
             ),
             IconButton(
-              tooltip: 'Next match',
+              tooltip: strings.nextMatch,
               icon: const Icon(Icons.keyboard_arrow_down),
               onPressed: _matches.isEmpty ? null : () => _step(1),
             ),
             IconButton(
-              tooltip: 'Close search',
+              tooltip: strings.closeSearch,
               icon: const Icon(Icons.close),
               onPressed: _closeSearch,
             ),
@@ -180,12 +181,12 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
               },
             ),
             IconButton(
-              tooltip: 'Search',
+              tooltip: strings.search,
               icon: const Icon(Icons.search),
               onPressed: () => setState(() => _searching = true),
             ),
             IconButton(
-              tooltip: 'Clear console',
+              tooltip: strings.clearConsole,
               icon: const Icon(Icons.delete_outline),
               onPressed: () {
                 console.clear();
@@ -197,7 +198,7 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
       ),
       floatingActionButton: _showScrollToTop
           ? FloatingActionButton.small(
-              tooltip: 'Scroll to newest',
+              tooltip: strings.scrollToNewest,
               onPressed: () => _jumpTo(0),
               child: const Icon(Icons.arrow_upward),
             )
@@ -209,20 +210,20 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
           if (entries.isEmpty && console.entries.isNotEmpty) {
             return Center(
               child: Text(
-                'No lines at ${console.minLevel.value.name} or above',
+                strings
+                    .noLinesAtLevel(strings.levelName(console.minLevel.value)),
                 style: const TextStyle(color: Colors.white70),
               ),
             );
           }
           if (entries.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Nothing logged yet.\n\nCall PocketLog.instance.console'
-                  '.captureDebugPrint() to mirror debugPrint here.',
+                  strings.consoleEmpty,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70),
+                  style: const TextStyle(color: Colors.white70),
                 ),
               ),
             );
@@ -291,10 +292,11 @@ class _LevelMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = PocketLogScope.stringsOf(context);
     return ValueListenableBuilder<PocketLogLevel>(
       valueListenable: console.minLevel,
       builder: (context, min, _) => PopupMenuButton<PocketLogLevel>(
-        tooltip: 'Minimum level',
+        tooltip: strings.minimumLevel,
         initialValue: min,
         icon: Icon(
           Icons.filter_list_rounded,
@@ -311,8 +313,8 @@ class _LevelMenu extends StatelessWidget {
               checked: level == min,
               child: Text(
                 level == PocketLogLevel.debug
-                    ? 'All levels'
-                    : '${level.name} and above',
+                    ? strings.allLevels
+                    : strings.levelAndAbove(strings.levelName(level)),
               ),
             ),
         ],
