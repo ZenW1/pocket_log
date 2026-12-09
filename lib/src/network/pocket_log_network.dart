@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../core/observable_list.dart';
@@ -172,6 +174,81 @@ class PocketLogNetwork {
     );
   }
 
+  /// [stream] unchanged, with every message logged as an event as it
+  /// arrives, for a WebSocket or any other stream of messages:
+  ///
+  /// ```dart
+  /// final channel = WebSocketChannel.connect(uri);
+  /// final messages = network.logIncoming(channel.stream,
+  ///     source: 'chat', baseUrl: '$uri');
+  /// ```
+  ///
+  /// [describe] names each message (its `type` field, say); `received` when
+  /// omitted. Errors and the end of the stream are logged too. Broadcast
+  /// streams stay broadcast.
+  Stream<T> logIncoming<T>(
+    Stream<T> stream, {
+    required String source,
+    String? baseUrl,
+    String Function(T message)? describe,
+  }) {
+    return stream.transform(
+      StreamTransformer<T, T>.fromHandlers(
+        handleData: (message, sink) {
+          _logMessage(source, baseUrl, describe, message, 'received');
+          sink.add(message);
+        },
+        handleError: (error, stack, sink) {
+          logEvent(
+            source: source,
+            baseUrl: baseUrl,
+            event: 'error',
+            data: '$error',
+          );
+          sink.addError(error, stack);
+        },
+        handleDone: (sink) {
+          logEvent(source: source, baseUrl: baseUrl, event: 'closed');
+          sink.close();
+        },
+      ),
+    );
+  }
+
+  /// [sink] with every message added to it logged as an event (`sent`, or
+  /// what [describe] names it) before it goes out:
+  ///
+  /// ```dart
+  /// final send = network.logOutgoing(channel.sink, source: 'chat');
+  /// send.add(jsonEncode({'type': 'join', 'room': 4}));
+  /// ```
+  StreamSink<T> logOutgoing<T>(
+    StreamSink<T> sink, {
+    required String source,
+    String? baseUrl,
+    String Function(T message)? describe,
+  }) =>
+      _LoggingSink(sink, (message) {
+        _logMessage(source, baseUrl, describe, message, 'sent');
+      });
+
+  void _logMessage<T>(
+    String source,
+    String? baseUrl,
+    String Function(T message)? describe,
+    T message,
+    String fallback,
+  ) {
+    if (!isEnabled) return;
+    String name;
+    try {
+      name = describe?.call(message) ?? fallback;
+    } catch (_) {
+      name = fallback;
+    }
+    logEvent(source: source, baseUrl: baseUrl, event: name, data: message);
+  }
+
   void hide(PocketLogKey key) {
     if (!hiddenKeys.contains(key)) hiddenKeys.add(key);
   }
@@ -216,4 +293,35 @@ class PocketLogNetwork {
 
 class _Changes extends ChangeNotifier {
   void fire() => notifyListeners();
+}
+
+/// Passes everything to [_inner], logging each message first.
+class _LoggingSink<T> implements StreamSink<T> {
+  _LoggingSink(this._inner, this._log);
+
+  final StreamSink<T> _inner;
+  final void Function(T message) _log;
+
+  @override
+  void add(T event) {
+    _log(event);
+    _inner.add(event);
+  }
+
+  @override
+  void addError(Object error, [StackTrace? stackTrace]) =>
+      _inner.addError(error, stackTrace);
+
+  @override
+  Future<void> addStream(Stream<T> stream) =>
+      _inner.addStream(stream.map((event) {
+        _log(event);
+        return event;
+      }));
+
+  @override
+  Future<void> close() async => _inner.close();
+
+  @override
+  Future<void> get done => _inner.done;
 }
