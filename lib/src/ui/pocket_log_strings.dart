@@ -3,7 +3,9 @@ import 'package:flutter/foundation.dart';
 import '../console/pocket_log_console.dart';
 import '../network/simulator.dart';
 
-/// Every piece of text the panel shows, in English by default.
+/// The panel's titles, buttons, labels, hints and messages, in English by
+/// default. What the log records (methods, status codes, GraphQL
+/// operations, durations) is shown as recorded.
 ///
 /// Pass your own to translate the panel, or to rename a tool:
 ///

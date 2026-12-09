@@ -209,8 +209,8 @@ class PocketLog {
 
   /// Keeps the log in [store] from now on, so the next launch shows what
   /// happened before a crash. The previous session's entries are loaded
-  /// first, marked as restored; calling again (to change options) doesn't
-  /// load them a second time.
+  /// first, marked as restored; calling again (to change options, or the
+  /// store) doesn't load anything a second time.
   ///
   /// Keeps the newest [keepNetwork] requests and [keepConsole] lines, in
   /// about [maxBytes] bytes (UTF-8) at most; text longer than
