@@ -9,6 +9,22 @@
 - Large values are capped before they are stored: `maxTextLength`, `maxItems`
   and `maxNodes` on `PocketLogSanitizer`, so a huge response can't stall a
   frame.
+- `PocketLogHttpClient` logs the `http` package; bodies still stream.
+- Resend a request from its details (`PocketLogDioInterceptor(dio: dio)`, or
+  any plain `http` request).
+- Network page: filter chips (errors, pending, method, host) and a timing
+  summary (count, failures, average, median, slowest).
+- Simulate page and `PocketLogSimulator`: offline, a delay for every request,
+  and per-URL rules that add a delay or fake a status code. Applied by both
+  clients, marked in the log.
+- Export the session as HAR (Chrome DevTools) or JSON; copy it, or share it
+  through `PocketLog.onExport`.
+- `PocketLog.persistTo(store)` keeps the log across launches and crashes;
+  `PocketLogFileStore` in `package:pocket_log/pocket_log_io.dart`.
+- Entries and console lines convert to and from JSON (`toJson`, `fromJson`).
+- `PocketLogFeature.simulate` added to the built-in tiles.
+- CI on stable and Flutter 3.27; tests also run in Chrome. The example builds
+  for web and macOS.
 
 ## 0.1.0
 

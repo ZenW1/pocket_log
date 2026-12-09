@@ -4,18 +4,30 @@ Your app's logs and debug tools, in your pocket. PocketLog is an in-app debug
 tool for Flutter: a draggable bug button floats over your app, and tapping it
 opens a panel with:
 
-- **Network** — every Dio request with headers, bodies, status, timing and the
-  screen that made it. Search, hide noisy endpoints, copy as Markdown or cURL.
-  Socket calls, push notifications and other events can be logged too.
-- **Console** — `debugPrint` output and uncaught errors, searchable, for builds
+- **Network**: every Dio or `http` request with headers, bodies, status,
+  timing and the screen that made it. Filter by errors, method or host, search,
+  resend a request, copy as Markdown or cURL, export the session as a HAR file
+  for Chrome DevTools. Socket calls, push notifications and other events can be
+  logged too.
+- **Simulate**: go offline, slow every request down, or make one endpoint
+  answer 500, without touching the server.
+- **Console**: `debugPrint` output and uncaught errors, searchable, for builds
   with no IDE attached.
-- **Routes** — the live navigation stack, pages and dialogs.
-- **App Info** — whatever you pass it (version, flavor, user, base URL) plus
+- **Routes**: the live navigation stack, pages and dialogs.
+- **App Info**: whatever you pass it (version, flavor, user, base URL) plus
   screen metrics.
-- **Your own tools** — tiles that run an action or open a page inside the sheet.
+- **Your own tools**: tiles that run an action or open a page inside the sheet.
 
-Values can be redacted before they are stored, so a tester's screenshot never
-leaks a token.
+Release builds record nothing unless you turn it on, secrets are redacted
+outside debug builds, and the log can survive a crash.
+
+<p>
+  <img src="https://raw.githubusercontent.com/ZenW1/pocket_log/main/doc/screenshots/home.png" width="19%" alt="The panel over an app">
+  <img src="https://raw.githubusercontent.com/ZenW1/pocket_log/main/doc/screenshots/network.png" width="19%" alt="Network log with filters">
+  <img src="https://raw.githubusercontent.com/ZenW1/pocket_log/main/doc/screenshots/detail.png" width="19%" alt="Request details, redacted">
+  <img src="https://raw.githubusercontent.com/ZenW1/pocket_log/main/doc/screenshots/simulate.png" width="19%" alt="Network simulation">
+  <img src="https://raw.githubusercontent.com/ZenW1/pocket_log/main/doc/screenshots/console.png" width="19%" alt="Console">
+</p>
 
 ## Install
 
@@ -31,7 +43,8 @@ Three lines connect it to an app:
 ```dart
 import 'package:pocket_log/pocket_log.dart';
 
-final dio = Dio()..interceptors.add(PocketLogDioInterceptor());         // 1
+final dio = Dio();
+dio.interceptors.add(PocketLogDioInterceptor(dio: dio));                 // 1
 
 MaterialApp(
   navigatorObservers: [PocketLog.instance.navigatorObserver],       // 2
@@ -39,6 +52,10 @@ MaterialApp(
   home: const HomePage(),
 );
 ```
+
+Passing `dio` to the interceptor turns on the Resend button; leave it out if
+you don't want it. Using the `http` package instead? See
+[Other HTTP clients](#other-http-clients).
 
 ## On, off and release builds
 
@@ -198,9 +215,20 @@ class FeatureFlagsPage extends StatelessWidget {
 Choose and order the built-in tiles with `features:`, for example
 `features: [PocketLogFeature.network, PocketLogFeature.console]`.
 
-## Logging more than Dio
+## Other HTTP clients
 
-Anything that isn't Dio goes through `PocketLog.instance.network`:
+For the `http` package, wrap your client. Responses still stream; the body is
+copied for the log on the side:
+
+```dart
+final client = PocketLogHttpClient();                 // wraps http.Client()
+final client = PocketLogHttpClient(inner: myClient);  // or your own
+```
+
+Plain requests can be resent; multipart and streamed bodies can't be read
+twice, so they show no Resend button.
+
+Anything else goes through `PocketLog.instance.network`:
 
 ```dart
 final network = PocketLog.instance.network;
@@ -217,6 +245,81 @@ call.complete(ack);
 // Something that just arrived: a socket event, a push, a deep link
 network.logEvent(source: 'FCM', event: message.data['type'], data: message.toMap());
 ```
+
+## Filters and timing
+
+Above the network list, chips filter by **Errors**, **Pending**, method and
+host, and a summary line shows the count, failures, average and median time.
+Tap **slowest** to open the slowest request. The filter stays set while you
+move around the panel; preset it from code with
+`PocketLog.instance.network.filter.value = const PocketLogNetworkFilter(errorsOnly: true)`.
+
+## Simulating a bad network
+
+The **Simulate** tile slows down or breaks requests, in both the Dio
+interceptor and `PocketLogHttpClient`:
+
+- **Offline**: every request fails with a connection error.
+- **Delay every request**: from 500 ms to 10 s.
+- **Rules**: for URLs containing a piece of text (and optionally one method),
+  add a delay, answer with a status code such as 401 or 503 without reaching
+  the server, or fail as offline.
+
+Simulated requests are marked in the log. Set rules from code too, for
+example in an integration test:
+
+```dart
+PocketLog.instance.network.simulator.rules.add(
+  const PocketLogSimulationRule(pattern: '/checkout', statusCode: 500),
+);
+```
+
+It only acts while the tool is enabled, so it can't leak into a release build
+that has PocketLog switched off.
+
+## Export and share
+
+The **Export** button on the Network page copies the session as a HAR file
+(opens in Chrome DevTools, Firefox and Charles) or as PocketLog's JSON, which
+includes sockets, events and the console. To share a file instead of copying
+it, hand it to your share plugin; the menu then offers **Share…**:
+
+```dart
+// with share_plus
+PocketLog.instance.onExport = (file) => SharePlus.instance.share(
+  ShareParams(files: [
+    XFile.fromData(utf8.encode(file.content),
+        name: file.name, mimeType: file.mimeType),
+  ]),
+);
+```
+
+From code: `PocketLog.instance.exportHar()` and `exportJson()`.
+
+## Keeping logs across a crash
+
+By default the log lives in memory and is gone when the app dies, which is
+exactly when you need it. Save it as it changes:
+
+```dart
+import 'package:path_provider/path_provider.dart';
+import 'package:pocket_log/pocket_log_io.dart';
+
+final dir = await getApplicationSupportDirectory();
+await PocketLog.instance.persistTo(
+  PocketLogFileStore('${dir.path}/pocket_log.json'),
+);
+```
+
+The previous session's requests and console lines are loaded first and marked
+"From the previous session". Changes are written a second later, but straight
+away after a failed request or an error line, and when the app goes to the
+background. It keeps the newest 200 requests and 500 lines (`keepNetwork`,
+`keepConsole`).
+
+`PocketLogFileStore` needs `dart:io`, so it lives in its own import and the main
+library stays web-safe. On the web, or to use your own storage, implement
+`PocketLogStore` (two methods, `read` and `write`).
 
 ## Console
 
@@ -240,10 +343,10 @@ PocketLog.instance.sanitizer = const PocketLogSanitizer(redact: true);
 ```
 
 Redaction is on by default in profile and release builds and off in debug
-builds; pass `redact` to choose either way. With `redact: true`, values under sensitive keys (`token`, `password`,
-`authorization`, `cookie`, `apiKey`, `pin`, `otp`, …), bearer tokens, JWTs and
-`key=value` secrets in text are replaced with `[REDACTED]` before they are
-stored. Extend the lists, or subclass and override `isSensitiveKey`, `text` or
+builds; pass `redact` to choose either way. With `redact: true`, values under
+sensitive keys (`token`, `password`, `authorization`, `cookie`, `apiKey`,
+`pin`, `otp`, …), bearer tokens, JWTs and `key=value` secrets in text are
+replaced with `[REDACTED]` before they are stored. Extend the lists, or subclass and override `isSensitiveKey`, `text` or
 `uri`:
 
 ```dart
@@ -295,3 +398,20 @@ the configured tool.
 
 While the panel is open, the system back button steps back inside it and then
 closes it, instead of popping the app's route underneath.
+
+## Platforms
+
+Android, iOS, web, macOS, Windows and Linux. CI runs the tests on the newest
+stable Flutter and on 3.27, the oldest supported release, and runs them in
+Chrome as well.
+
+## Contributing
+
+```sh
+flutter test                              # the suite
+flutter test --platform chrome            # the same, on the web
+flutter test tool/screenshots --update-goldens   # re-render doc/screenshots
+```
+
+Releases publish from a version tag (`v0.2.0`) through GitHub Actions; see
+`.github/workflows/publish.yml`.

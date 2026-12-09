@@ -1,8 +1,7 @@
 name: pocket_log
 description: >-
-  PocketLog: an in-app debug tool for Flutter. A draggable floating button
-  opens a panel with a network inspector (Dio), console, navigation stack, app
-  info and your own custom tools. Works with GetX, go_router and any app.
+  In-app debug panel for Flutter: network inspector for Dio and http with HAR
+  export and fault simulation, console, routes, app info and custom tools.
 version: 0.1.0
 homepage: https://github.com/ZenW1/pocket_log
 repository: https://github.com/ZenW1/pocket_log
