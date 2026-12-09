@@ -15,6 +15,8 @@ export 'src/pocket_log_controller.dart' show PocketLog;
 export 'src/navigation/pocket_log_navigator_observer.dart'
     show PocketLogNavigatorObserver, PocketLogRouteLabel;
 export 'src/network/dio_interceptor.dart' show PocketLogDioInterceptor;
+export 'src/network/network_filter.dart'
+    show PocketLogNetworkFilter, PocketLogNetworkStats;
 export 'src/network/network_log_entry.dart'
     show
         PocketLogKey,

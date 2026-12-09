@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/observable_list.dart';
 import '../core/sanitizer.dart';
+import 'network_filter.dart';
 import 'network_log_entry.dart';
 
 /// Collects network traffic for the debug tool's Network page.
@@ -46,6 +47,11 @@ class PocketLogNetwork {
 
   /// Kinds of entry the user chose to hide from the list.
   final ObservableList<PocketLogKey> hiddenKeys = ObservableList();
+
+  /// The Network page's filter chips. Kept here, so it survives leaving the
+  /// page, and so an app can preset it.
+  final ValueNotifier<PocketLogNetworkFilter> filter =
+      ValueNotifier(const PocketLogNetworkFilter());
 
   int _nextId = 0;
 

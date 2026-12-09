@@ -3,6 +3,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../../network/network_filter.dart';
 import '../../network/network_log_entry.dart';
 import 'format.dart';
 
@@ -73,7 +74,7 @@ class NetworkLogTile extends StatelessWidget {
         field('Received at: ', formatClock(entry.receivedAt), Colors.blue)
       else
         field('Sent at: ', formatClock(entry.timestamp), Colors.blue),
-      if (_durationOf(entry) case final duration?)
+      if (PocketLogNetworkStats.durationOf(entry) case final duration?)
         field('Took: ', formatDuration(duration), Colors.pinkAccent)
       else if (entry.isPending)
         TextSpan(text: '(waiting for answer)', style: TextStyle(color: muted)),
@@ -156,10 +157,4 @@ class NetworkLogTile extends StatelessWidget {
       ),
     );
   }
-
-  static Duration? _durationOf(NetworkLogEntry entry) => switch (entry) {
-        HttpLogEntry() => entry.duration,
-        SocketRequestLogEntry() => entry.duration,
-        EventLogEntry() => null,
-      };
 }

@@ -4,7 +4,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/observable_list.dart';
+import '../../network/network_filter.dart';
 import '../../network/network_log_entry.dart';
+import '../widgets/format.dart';
 import '../widgets/pocket_log_page.dart';
 import '../widgets/pocket_log_scope.dart';
 import '../widgets/network_log_tile.dart';
@@ -45,6 +47,14 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
             Navigator.of(sheetContext).pop();
           },
         ),
+      ),
+    );
+  }
+
+  void _openDetail(BuildContext context, NetworkLogEntry entry) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PocketLogNetworkDetailPage(entry: entry),
       ),
     );
   }
@@ -96,51 +106,207 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
           listenable: Listenable.merge([
             logger.logs,
             logger.hiddenKeys,
+            logger.filter,
             _search,
           ]),
           builder: (context, _) {
             final query = _search.text.trim();
+            final filter = logger.filter.value;
+            final visible = logger.visibleLogs;
             final entries = [
-              for (final entry in logger.visibleLogs.reversed)
-                if (query.isEmpty || entry.matches(query)) entry,
+              for (final entry in visible.reversed)
+                if ((query.isEmpty || entry.matches(query)) &&
+                    filter.accepts(entry))
+                  entry,
             ];
+            final header = _FilterBar(
+              all: visible,
+              shown: entries,
+              filter: filter,
+              onChanged: (value) => logger.filter.value = value,
+              onOpen: (entry) => _openDetail(context, entry),
+            );
             if (entries.isEmpty) {
-              return SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Text(
-                    query.isEmpty ? 'No requests yet' : 'No matches',
-                    style: Theme.of(context).textTheme.bodyMedium,
+              return SliverMainAxisGroup(
+                slivers: [
+                  if (visible.isNotEmpty) SliverToBoxAdapter(child: header),
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Text(
+                        visible.isEmpty ? 'No requests yet' : 'No matches',
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               );
             }
-            return SliverPadding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
-              sliver: SliverList.builder(
-                itemCount: entries.length,
-                itemBuilder: (context, index) {
-                  final entry = entries[index];
-                  return Padding(
-                    key: ObjectKey(entry),
-                    padding: const EdgeInsets.only(top: 6),
-                    child: NetworkLogTile(
-                      entry: entry,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              PocketLogNetworkDetailPage(entry: entry),
+            return SliverMainAxisGroup(
+              slivers: [
+                SliverToBoxAdapter(child: header),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 8, 8),
+                  sliver: SliverList.builder(
+                    itemCount: entries.length,
+                    itemBuilder: (context, index) {
+                      final entry = entries[index];
+                      return Padding(
+                        key: ObjectKey(entry),
+                        padding: const EdgeInsets.only(top: 6),
+                        child: NetworkLogTile(
+                          entry: entry,
+                          onTap: () => _openDetail(context, entry),
+                          onLongPress: () => _confirmHide(context, entry),
                         ),
-                      ),
-                      onLongPress: () => _confirmHide(context, entry),
-                    ),
-                  );
-                },
-              ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             );
           },
         ),
       ],
+    );
+  }
+}
+
+/// The summary line and filter chips above the list.
+class _FilterBar extends StatelessWidget {
+  const _FilterBar({
+    required this.all,
+    required this.shown,
+    required this.filter,
+    required this.onChanged,
+    required this.onOpen,
+  });
+
+  final List<NetworkLogEntry> all;
+  final List<NetworkLogEntry> shown;
+  final PocketLogNetworkFilter filter;
+  final ValueChanged<PocketLogNetworkFilter> onChanged;
+  final ValueChanged<NetworkLogEntry> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final methods = <String>{
+      for (final entry in all)
+        if (entry is HttpLogEntry) entry.method,
+      ...filter.methods,
+    }.toList()
+      ..sort();
+    final hosts = <String>{
+      for (final entry in all) PocketLogNetworkFilter.hostOf(entry),
+      ...filter.hosts,
+    }.where((host) => host.isNotEmpty).toList()
+      ..sort();
+    final stats = PocketLogNetworkStats.of(shown);
+    final style = TextStyle(fontSize: 11, color: colors.onSurfaceVariant);
+
+    Widget chip(String label, bool selected, VoidCallback onTap,
+            {Color? tint}) =>
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: FilterChip(
+            label: Text(label, style: const TextStyle(fontSize: 11)),
+            selected: selected,
+            onSelected: (_) => onTap(),
+            selectedColor: tint?.withValues(alpha: 0.2),
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: EdgeInsets.zero,
+          ),
+        );
+
+    final slowest = stats.slowest;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                shown.length == all.length
+                    ? '${stats.count} entries'
+                    : '${stats.count} of ${all.length}',
+                style: style,
+              ),
+              if (stats.failed > 0)
+                Text('${stats.failed} failed',
+                    style: style.copyWith(color: colors.error)),
+              if (stats.pending > 0)
+                Text('${stats.pending} pending', style: style),
+              if (stats.average case final average?)
+                Text('avg ${formatDuration(average)}', style: style),
+              if (stats.median case final median?)
+                Text('median ${formatDuration(median)}', style: style),
+              if (slowest != null)
+                InkWell(
+                  onTap: () => onOpen(slowest),
+                  child: Text(
+                    'slowest ${formatDuration(PocketLogNetworkStats.durationOf(slowest)!)}',
+                    style: style.copyWith(
+                      color: colors.primary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                chip(
+                  'Errors',
+                  filter.errorsOnly,
+                  () => onChanged(
+                      filter.copyWith(errorsOnly: !filter.errorsOnly)),
+                  tint: colors.error,
+                ),
+                chip(
+                  'Pending',
+                  filter.pendingOnly,
+                  () => onChanged(
+                      filter.copyWith(pendingOnly: !filter.pendingOnly)),
+                ),
+                for (final method in methods)
+                  chip(
+                    method,
+                    filter.methods.contains(method),
+                    () => onChanged(filter.copyWith(
+                      methods: PocketLogNetworkFilter.toggled(
+                          filter.methods, method),
+                    )),
+                  ),
+                if (hosts.length > 1)
+                  for (final host in hosts)
+                    chip(
+                      host,
+                      filter.hosts.contains(host),
+                      () => onChanged(filter.copyWith(
+                        hosts:
+                            PocketLogNetworkFilter.toggled(filter.hosts, host),
+                      )),
+                    ),
+                if (!filter.isEmpty)
+                  IconButton(
+                    tooltip: 'Clear filters',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.filter_alt_off, size: 18),
+                    onPressed: () => onChanged(const PocketLogNetworkFilter()),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
