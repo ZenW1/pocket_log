@@ -6,7 +6,7 @@
 library;
 
 export 'src/console/pocket_log_console.dart'
-    show ConsoleEntry, PocketLogConsole;
+    show ConsoleEntry, PocketLogConsole, PocketLogLevel;
 export 'src/core/json.dart' show prettyJson;
 export 'src/core/observable_list.dart'
     show ObservableList, ObservableListBuilder;

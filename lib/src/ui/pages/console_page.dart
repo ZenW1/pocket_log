@@ -54,7 +54,7 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
 
   void _runSearch() {
     final query = _search.text.trim().toLowerCase();
-    final entries = _console.entries.items;
+    final entries = _console.visibleEntries;
     final matches = <int>[
       if (query.isNotEmpty)
         for (var i = 0; i < entries.length; i++)
@@ -173,6 +173,12 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
               onPressed: _closeSearch,
             ),
           ] else ...[
+            _LevelMenu(
+              console: console,
+              onChanged: () {
+                if (_query.isNotEmpty) _runSearch();
+              },
+            ),
             IconButton(
               tooltip: 'Search',
               icon: const Icon(Icons.search),
@@ -197,9 +203,17 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
             )
           : null,
       body: ListenableBuilder(
-        listenable: console.entries,
+        listenable: Listenable.merge([console.entries, console.minLevel]),
         builder: (context, _) {
-          final entries = console.entries.items;
+          final entries = console.visibleEntries;
+          if (entries.isEmpty && console.entries.isNotEmpty) {
+            return Center(
+              child: Text(
+                'No lines at ${console.minLevel.value.name} or above',
+                style: const TextStyle(color: Colors.white70),
+              ),
+            );
+          }
           if (entries.isEmpty) {
             return const Center(
               child: Padding(
@@ -240,11 +254,13 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
                           text: '[${formatClock(entry.createdAt)}]> ',
                           style: const TextStyle(color: Colors.yellow),
                         ),
+                        if (entry.tag case final tag?)
+                          TextSpan(
+                            text: '[$tag] ',
+                            style: const TextStyle(color: Colors.cyanAccent),
+                          ),
                         ..._highlight(
-                          entry.message,
-                          entry.isError ? Colors.redAccent : Colors.white,
-                          isCurrent,
-                        ),
+                            entry.message, levelColor(entry.level), isCurrent),
                       ],
                     ),
                   ),
@@ -253,6 +269,53 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
             },
           );
         },
+      ),
+    );
+  }
+}
+
+/// The text colour of a console line at [level].
+Color levelColor(PocketLogLevel level) => switch (level) {
+      PocketLogLevel.debug => Colors.white54,
+      PocketLogLevel.info => Colors.white,
+      PocketLogLevel.warning => Colors.amberAccent,
+      PocketLogLevel.error => Colors.redAccent,
+    };
+
+/// Picks the least serious level the console shows.
+class _LevelMenu extends StatelessWidget {
+  const _LevelMenu({required this.console, required this.onChanged});
+
+  final PocketLogConsole console;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<PocketLogLevel>(
+      valueListenable: console.minLevel,
+      builder: (context, min, _) => PopupMenuButton<PocketLogLevel>(
+        tooltip: 'Minimum level',
+        initialValue: min,
+        icon: Icon(
+          Icons.filter_list_rounded,
+          color: min == PocketLogLevel.debug ? null : levelColor(min),
+        ),
+        onSelected: (level) {
+          console.minLevel.value = level;
+          onChanged();
+        },
+        itemBuilder: (_) => [
+          for (final level in PocketLogLevel.values)
+            CheckedPopupMenuItem(
+              value: level,
+              checked: level == min,
+              child: Text(
+                level == PocketLogLevel.debug
+                    ? 'All levels'
+                    : '${level.name} and above',
+              ),
+            ),
+        ],
       ),
     );
   }
