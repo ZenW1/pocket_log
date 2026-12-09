@@ -1,0 +1,242 @@
+// Kept on flutter/material (not material_ui) so the package supports
+// Flutter releases before 3.47.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+
+import '../../network/simulator.dart';
+import '../widgets/format.dart';
+import '../widgets/pocket_log_page.dart';
+import '../widgets/pocket_log_scope.dart';
+
+/// Edits the network simulator: offline, a delay for everything, and rules
+/// that fake an answer or slow down matching requests.
+class PocketLogSimulatePage extends StatelessWidget {
+  const PocketLogSimulatePage({super.key});
+
+  static const _delays = [0, 500, 1000, 2000, 5000, 10000];
+
+  @override
+  Widget build(BuildContext context) {
+    final simulator = PocketLogScope.toolOf(context).network.simulator;
+    final colors = Theme.of(context).colorScheme;
+    return ListenableBuilder(
+      listenable: simulator.changes,
+      builder: (context, _) => PocketLogPage(
+        title: const Text('Simulate Network'),
+        actions: [
+          if (simulator.isActive)
+            IconButton(
+              tooltip: 'Turn everything off',
+              onPressed: simulator.reset,
+              icon: Icon(Icons.restart_alt_rounded, color: colors.error),
+            ),
+        ],
+        floatingActionButton: FloatingActionButton.small(
+          tooltip: 'Add rule',
+          onPressed: () async {
+            final rule = await Navigator.of(context).push(
+              MaterialPageRoute<PocketLogSimulationRule>(
+                builder: (_) => const _RuleEditor(),
+              ),
+            );
+            if (rule != null) simulator.rules.add(rule);
+          },
+          child: const Icon(Icons.add),
+        ),
+        slivers: [
+          SliverList.list(
+            children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.wifi_off_rounded),
+                title: const Text('Offline'),
+                subtitle: const Text('Every request fails to connect'),
+                value: simulator.offline.value,
+                onChanged: (value) => simulator.offline.value = value,
+              ),
+              ListTile(
+                leading: const Icon(Icons.hourglass_bottom_rounded),
+                title: const Text('Delay every request'),
+                subtitle: Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final ms in _delays)
+                      ChoiceChip(
+                        label: Text(
+                          ms == 0
+                              ? 'None'
+                              : formatDuration(Duration(milliseconds: ms)),
+                        ),
+                        selected: simulator.delay.value.inMilliseconds == ms,
+                        onSelected: (_) =>
+                            simulator.delay.value = Duration(milliseconds: ms),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+              ),
+              const Divider(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: Text(
+                  'Rules',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              if (simulator.rules.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  child: Text(
+                    'Add a rule to fake an error or slow down one endpoint.',
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                ),
+              for (var i = 0; i < simulator.rules.length; i++)
+                _RuleTile(index: i, simulator: simulator),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RuleTile extends StatelessWidget {
+  const _RuleTile({required this.index, required this.simulator});
+
+  final int index;
+  final PocketLogSimulator simulator;
+
+  @override
+  Widget build(BuildContext context) {
+    final rule = simulator.rules[index];
+    return Dismissible(
+      key: ObjectKey(rule),
+      onDismissed: (_) => simulator.rules.remove(rule),
+      child: SwitchListTile(
+        title: Text(
+          '${rule.method ?? 'ANY'}  ${rule.pattern.isEmpty ? 'every URL' : rule.pattern}',
+        ),
+        subtitle: Text(rule.label.isEmpty ? 'does nothing' : rule.label),
+        value: rule.enabled,
+        onChanged: (value) {
+          simulator.rules
+            ..removeAt(index)
+            ..insert(index, rule.copyWith(enabled: value));
+        },
+      ),
+    );
+  }
+}
+
+class _RuleEditor extends StatefulWidget {
+  const _RuleEditor();
+
+  @override
+  State<_RuleEditor> createState() => _RuleEditorState();
+}
+
+class _RuleEditorState extends State<_RuleEditor> {
+  final _pattern = TextEditingController();
+  final _status = TextEditingController();
+  String? _method;
+  int _delayMs = 0;
+  bool _offline = false;
+
+  static const _methods = [null, 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+  static const _statuses = [400, 401, 403, 404, 422, 429, 500, 502, 503];
+
+  @override
+  void dispose() {
+    _pattern.dispose();
+    _status.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    Navigator.of(context).pop(
+      PocketLogSimulationRule(
+        pattern: _pattern.text.trim(),
+        method: _method,
+        delay: Duration(milliseconds: _delayMs),
+        statusCode: int.tryParse(_status.text.trim()),
+        offline: _offline,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PocketLogPage(
+      title: const Text('New Rule'),
+      actions: [
+        TextButton(onPressed: _save, child: const Text('Add')),
+      ],
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.all(16),
+          sliver: SliverList.list(
+            children: [
+              TextField(
+                controller: _pattern,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'URL contains',
+                  hintText: '/login  (empty: every request)',
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text('Method'),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final method in _methods)
+                    ChoiceChip(
+                      label: Text(method ?? 'Any'),
+                      selected: _method == method,
+                      onSelected: (_) => setState(() => _method = method),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _status,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Answer with status (optional)',
+                  hintText: '500',
+                ),
+              ),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final status in _statuses)
+                    ActionChip(
+                      label: Text('$status'),
+                      onPressed: () => setState(() => _status.text = '$status'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                  'Extra delay: ${formatDuration(Duration(milliseconds: _delayMs))}'),
+              Slider(
+                value: _delayMs.toDouble(),
+                max: 10000,
+                divisions: 20,
+                label: formatDuration(Duration(milliseconds: _delayMs)),
+                onChanged: (value) => setState(() => _delayMs = value.round()),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Offline'),
+                subtitle: const Text('Fail to connect'),
+                value: _offline,
+                onChanged: (value) => setState(() => _offline = value),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

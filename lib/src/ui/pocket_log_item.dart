@@ -8,6 +8,9 @@ enum PocketLogFeature {
   /// HTTP, socket and event log.
   network,
 
+  /// Network simulation: offline, delays and fake errors.
+  simulate,
+
   /// `debugPrint` output and errors, once captured.
   console,
 

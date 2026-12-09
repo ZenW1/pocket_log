@@ -78,6 +78,8 @@ class NetworkLogTile extends StatelessWidget {
         field('Took: ', formatDuration(duration), Colors.pinkAccent)
       else if (entry.isPending)
         TextSpan(text: '(waiting for answer)', style: TextStyle(color: muted)),
+      if (entry is HttpLogEntry && entry.simulation != null)
+        field('Simulated: ', entry.simulation, Colors.deepPurple),
       if (entry.error case final error?)
         field('Error: ', error.split('\n').first, colors.error),
     ];

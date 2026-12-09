@@ -4,10 +4,14 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'package:dio/dio.dart' show Dio;
+import 'package:http/http.dart' as http;
+
 import 'console/pocket_log_console.dart';
 import 'core/sanitizer.dart';
 import 'navigation/pocket_log_navigator_observer.dart';
 import 'network/dio_interceptor.dart';
+import 'network/http_client.dart';
 import 'network/pocket_log_network.dart';
 import 'ui/pocket_log_item.dart';
 
@@ -122,9 +126,15 @@ class PocketLog {
   /// (`showDialog`, `ScaffoldMessenger.of`). `null` like [appNavigator].
   BuildContext? get appContext => appNavigator?.context;
 
-  /// A new interceptor that logs into [network].
-  PocketLogDioInterceptor dioInterceptor() =>
-      PocketLogDioInterceptor(logger: network);
+  /// A new interceptor that logs into [network]. Pass the [dio] it is added
+  /// to, to turn on the Resend button.
+  PocketLogDioInterceptor dioInterceptor({Dio? dio}) =>
+      PocketLogDioInterceptor(logger: network, dio: dio);
+
+  /// An `http` client that logs into [network], wrapping [inner] or a new
+  /// client.
+  PocketLogHttpClient httpClient({http.Client? inner}) =>
+      PocketLogHttpClient(inner: inner, logger: network);
 
   /// Opens the panel, on its home page or straight on [feature] or [page].
   /// Brings the button back if it was hidden.

@@ -11,6 +11,7 @@ import 'app_info_page.dart';
 import 'console_page.dart';
 import 'navigation_page.dart';
 import 'network_page.dart';
+import 'simulate_page.dart';
 
 /// The tile for a built-in [feature], or `null` when it has nothing to show
 /// (App Info without an `appInfo`).
@@ -25,6 +26,12 @@ PocketLogItem? pocketLogFeatureItem(
         title: 'Network',
         color: const Color(0xFFF44336),
         pageBuilder: (_) => const PocketLogNetworkPage(),
+      ),
+    PocketLogFeature.simulate => PocketLogItem(
+        icon: Icons.network_check_rounded,
+        title: 'Simulate',
+        color: const Color(0xFF7E57C2),
+        pageBuilder: (_) => const PocketLogSimulatePage(),
       ),
     PocketLogFeature.console => PocketLogItem(
         icon: Icons.terminal_rounded,

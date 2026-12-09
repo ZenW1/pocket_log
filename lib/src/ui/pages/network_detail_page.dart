@@ -23,12 +23,31 @@ class PocketLogNetworkDetailPage extends StatelessWidget {
       ..showSnackBar(SnackBar(content: Text('Copied $what')));
   }
 
+  Future<void> _resend(BuildContext context, HttpLogEntry entry) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void say(String text) => messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    say('Sent again; the new entry is at the top of the list');
+    try {
+      await entry.resend!();
+    } catch (_) {
+      // The failure is logged on the new entry; nothing more to show here.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final entry = this.entry;
     return PocketLogPage(
       title: const Text('Request Info'),
       actions: [
+        if (entry is HttpLogEntry && entry.resend != null)
+          IconButton(
+            tooltip: 'Resend',
+            icon: const Icon(Icons.replay_rounded),
+            onPressed: () => _resend(context, entry),
+          ),
         PopupMenuButton<String>(
           icon: const Icon(Icons.copy_rounded),
           tooltip: 'Copy',

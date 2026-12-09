@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../pocket_log_controller.dart';
 import 'network_log_entry.dart';
 import 'pocket_log_network.dart';
+import 'simulator.dart';
 
 /// Logs every request a [Dio] makes to the debug tool's Network page.
 ///
@@ -15,9 +16,20 @@ import 'pocket_log_network.dart';
 /// log entry in [RequestOptions.extra].
 class PocketLogDioInterceptor extends Interceptor {
   /// Logs to [logger], or to [PocketLog.instance]'s logger when omitted.
-  PocketLogDioInterceptor({PocketLogNetwork? logger}) : _logger = logger;
+  ///
+  /// Pass the [dio] it is added to, to turn on the Resend button:
+  ///
+  /// ```dart
+  /// final dio = Dio();
+  /// dio.interceptors.add(PocketLogDioInterceptor(dio: dio));
+  /// ```
+  PocketLogDioInterceptor({PocketLogNetwork? logger, this.dio})
+      : _logger = logger;
 
   final PocketLogNetwork? _logger;
+
+  /// The client Resend sends through; no Resend when `null`.
+  final Dio? dio;
 
   PocketLogNetwork get logger => _logger ?? PocketLog.instance.network;
 
@@ -28,17 +40,76 @@ class PocketLogDioInterceptor extends Interceptor {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    final logger = this.logger;
     if (!logger.isEnabled) return handler.next(options);
+    final simulation = logger.simulator.match(options.method, options.uri);
     _guard(() {
-      options.extra[_entryKey] = logger.startHttp(
+      final entry = logger.startHttp(
         method: options.method,
         url: options.uri.toString(),
         baseUrl: options.baseUrl,
         headers: options.headers,
         payload: _payloadOf(options.data),
       );
+      entry.simulation = simulation?.label;
+      if (dio case final dio?) {
+        final copy = _copyOf(options);
+        if (copy != null) entry.resend = () => dio.fetch<dynamic>(copy());
+      }
+      options.extra[_entryKey] = entry;
     });
-    handler.next(options);
+    if (simulation == null) return handler.next(options);
+    _simulate(simulation, options, handler);
+  }
+
+  static Future<void> _simulate(
+    PocketLogSimulation simulation,
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
+    await simulation.wait();
+    if (simulation.offline) {
+      return handler.reject(
+        DioException.connectionError(
+          requestOptions: options,
+          reason: 'Simulated offline by PocketLog',
+        ),
+        true,
+      );
+    }
+    final statusCode = simulation.statusCode;
+    if (statusCode == null) return handler.next(options);
+    final response = Response<dynamic>(
+      requestOptions: options,
+      statusCode: statusCode,
+      data: simulation.responseBody,
+      headers: Headers.fromMap({
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      }),
+    );
+    final valid = options.validateStatus(statusCode);
+    if (valid) return handler.resolve(response, true);
+    handler.reject(
+      DioException.badResponse(
+        statusCode: statusCode,
+        requestOptions: options,
+        response: response,
+      ),
+      true,
+    );
+  }
+
+  /// A way to build the request again for Resend, or `null` when its body
+  /// can't be sent twice (a stream).
+  static RequestOptions Function()? _copyOf(RequestOptions options) {
+    final data = options.data;
+    if (data is Stream) return null;
+    final extra = Map<String, dynamic>.of(options.extra)..remove(_entryKey);
+    return () => options.copyWith(
+          data: data is FormData ? data.clone() : data,
+          extra: Map.of(extra),
+          headers: Map.of(options.headers),
+        );
   }
 
   @override

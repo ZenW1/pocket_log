@@ -108,6 +108,15 @@ class HttpLogEntry extends NetworkLogEntry {
   dynamic response;
   DateTime? receivedAt;
 
+  /// Sends the request again, through the same client, as a new entry.
+  /// Set by [PocketLogDioInterceptor] (when given its `dio`) and
+  /// [PocketLogHttpClient]; `null` when the request can't be repeated.
+  Future<void> Function()? resend;
+
+  /// What the network simulator did to this request, such as
+  /// `fake 503, delayed 2000ms`; `null` when it was left alone.
+  String? simulation;
+
   @override
   DateTime get timestamp => sentAt;
 
