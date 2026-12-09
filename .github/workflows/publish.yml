@@ -6,7 +6,9 @@ name: Publish to pub.dev
 # One-time setup, after the first release is published by hand:
 #   pub.dev → pocket_log → Admin → Automated publishing →
 #   Enable publishing from GitHub Actions, repository ZenW1/pocket_log,
-#   tag pattern v{{version}}.
+#   tag pattern v{{version}}, and require the GitHub environment pub.dev.
+# Then, in GitHub → Settings → Environments → pub.dev, add yourself as a
+# required reviewer, so a pushed tag waits for your approval to publish.
 
 on:
   push:
@@ -15,15 +17,16 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: pub.dev
     permissions:
       id-token: write # pub.dev authenticates the workflow with this.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Sets up the pub.dev credentials from the OIDC token.
-      - uses: dart-lang/setup-dart@v1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
           cache: true
