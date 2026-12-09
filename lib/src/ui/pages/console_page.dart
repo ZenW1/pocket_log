@@ -1,0 +1,255 @@
+// Kept on flutter/material (not material_ui) so the package supports
+// Flutter releases before 3.47.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
+
+import '../../console/pocket_log_console.dart';
+import '../widgets/pocket_log_scope.dart';
+import '../widgets/format.dart';
+
+/// The captured console, newest line first, with search that steps through
+/// every match.
+class PocketLogConsolePage extends StatefulWidget {
+  const PocketLogConsolePage({super.key});
+
+  @override
+  State<PocketLogConsolePage> createState() => _PocketLogConsolePageState();
+}
+
+class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
+  final _search = TextEditingController();
+  final _scroll = ItemScrollController();
+  final _positions = ItemPositionsListener.create();
+
+  bool _searching = false;
+  String _query = '';
+  List<int> _matches = const [];
+  int _current = -1;
+  bool _showScrollToTop = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _positions.itemPositions.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _positions.itemPositions.removeListener(_onScroll);
+    _search.dispose();
+    super.dispose();
+  }
+
+  PocketLogConsole get _console => PocketLogScope.toolOf(context).console;
+
+  void _onScroll() {
+    final positions = _positions.itemPositions.value;
+    if (positions.isEmpty) return;
+    final atTop = positions.any(
+      (p) => p.index == 0 && p.itemLeadingEdge >= -0.1,
+    );
+    if (_showScrollToTop == atTop) setState(() => _showScrollToTop = !atTop);
+  }
+
+  void _runSearch() {
+    final query = _search.text.trim().toLowerCase();
+    final entries = _console.entries.items;
+    final matches = <int>[
+      if (query.isNotEmpty)
+        for (var i = 0; i < entries.length; i++)
+          if (entries[i].message.toLowerCase().contains(query)) i,
+    ];
+    setState(() {
+      _query = query;
+      _matches = matches;
+      _current = matches.isEmpty ? -1 : 0;
+    });
+    if (matches.isNotEmpty) _jumpTo(matches.first);
+  }
+
+  void _step(int by) {
+    if (_matches.isEmpty) return;
+    setState(() => _current = (_current + by) % _matches.length);
+    _jumpTo(_matches[_current]);
+  }
+
+  void _jumpTo(int index) {
+    if (_scroll.isAttached) _scroll.jumpTo(index: index);
+  }
+
+  void _closeSearch() {
+    setState(() {
+      _searching = false;
+      _search.clear();
+      _query = '';
+      _matches = const [];
+      _current = -1;
+    });
+  }
+
+  List<TextSpan> _highlight(String text, Color base, bool isCurrent) {
+    if (_query.isEmpty) {
+      return [TextSpan(text: text, style: TextStyle(color: base))];
+    }
+    final lower = text.toLowerCase();
+    final spans = <TextSpan>[];
+    var start = 0;
+    while (start < text.length) {
+      final index = lower.indexOf(_query, start);
+      if (index == -1) {
+        spans.add(TextSpan(
+            text: text.substring(start), style: TextStyle(color: base)));
+        break;
+      }
+      if (index > start) {
+        spans.add(
+          TextSpan(
+              text: text.substring(start, index),
+              style: TextStyle(color: base)),
+        );
+      }
+      spans.add(
+        TextSpan(
+          text: text.substring(index, index + _query.length),
+          style: TextStyle(
+            color: Colors.black,
+            backgroundColor:
+                isCurrent ? Colors.orange : Colors.lightGreenAccent,
+          ),
+        ),
+      );
+      start = index + _query.length;
+    }
+    return spans;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final console = _console;
+    return Scaffold(
+      backgroundColor: const Color(0xFF111111),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF1E1E1E),
+        foregroundColor: Colors.white,
+        title: _searching
+            ? TextField(
+                controller: _search,
+                autofocus: true,
+                style: const TextStyle(color: Colors.white),
+                cursorColor: Colors.white,
+                decoration: InputDecoration(
+                  hintText: 'Search logs…',
+                  hintStyle:
+                      TextStyle(color: Colors.white.withValues(alpha: 0.5)),
+                  border: InputBorder.none,
+                ),
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _runSearch(),
+              )
+            : const Text('Console'),
+        actions: [
+          if (_searching) ...[
+            if (_matches.isNotEmpty)
+              Center(
+                child: Text(
+                  '${_current + 1}/${_matches.length}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            IconButton(
+              tooltip: 'Previous match',
+              icon: const Icon(Icons.keyboard_arrow_up),
+              onPressed: _matches.isEmpty ? null : () => _step(-1),
+            ),
+            IconButton(
+              tooltip: 'Next match',
+              icon: const Icon(Icons.keyboard_arrow_down),
+              onPressed: _matches.isEmpty ? null : () => _step(1),
+            ),
+            IconButton(
+              tooltip: 'Close search',
+              icon: const Icon(Icons.close),
+              onPressed: _closeSearch,
+            ),
+          ] else ...[
+            IconButton(
+              tooltip: 'Search',
+              icon: const Icon(Icons.search),
+              onPressed: () => setState(() => _searching = true),
+            ),
+            IconButton(
+              tooltip: 'Clear console',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () {
+                console.clear();
+                _closeSearch();
+              },
+            ),
+          ],
+        ],
+      ),
+      floatingActionButton: _showScrollToTop
+          ? FloatingActionButton.small(
+              tooltip: 'Scroll to newest',
+              onPressed: () => _jumpTo(0),
+              child: const Icon(Icons.arrow_upward),
+            )
+          : null,
+      body: ListenableBuilder(
+        listenable: console.entries,
+        builder: (context, _) {
+          final entries = console.entries.items;
+          if (entries.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Nothing logged yet.\n\nCall PocketLog.instance.console'
+                  '.captureDebugPrint() to mirror debugPrint here.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ),
+            );
+          }
+          return ScrollablePositionedList.builder(
+            itemCount: entries.length + 1,
+            itemScrollController: _scroll,
+            itemPositionsListener: _positions,
+            itemBuilder: (context, index) {
+              if (index == entries.length) {
+                return const SafeArea(top: false, child: SizedBox(height: 24));
+              }
+              final entry = entries[index];
+              final isCurrent = _current != -1 && _matches[_current] == index;
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                child: SelectableText.rich(
+                  TextSpan(
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontFamily: 'monospace',
+                      fontFamilyFallback: ['Menlo', 'Courier', 'Courier New'],
+                    ),
+                    children: [
+                      TextSpan(
+                        text: '[${formatClock(entry.createdAt)}]> ',
+                        style: const TextStyle(color: Colors.yellow),
+                      ),
+                      ..._highlight(
+                        entry.message,
+                        entry.isError ? Colors.redAccent : Colors.white,
+                        isCurrent,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}

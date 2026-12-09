@@ -1,0 +1,165 @@
+// Kept on flutter/material (not material_ui) so the package supports
+// Flutter releases before 3.47.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+
+import '../../network/network_log_entry.dart';
+import 'format.dart';
+
+/// One entry of the network list: what was called, from which screen, and
+/// how it went.
+class NetworkLogTile extends StatelessWidget {
+  const NetworkLogTile({
+    super.key,
+    required this.entry,
+    this.onTap,
+    this.onLongPress,
+  });
+
+  final NetworkLogEntry entry;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  static IconData iconFor(String type) => switch (type) {
+        'http' => Icons.http,
+        'socket_request' => Icons.electrical_services,
+        _ => Icons.cell_tower,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: entry,
+      builder: (context, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
+    final entry = this.entry;
+    final colors = Theme.of(context).colorScheme;
+    final muted = colors.onSurfaceVariant;
+    final tint = entry.hasError
+        ? colors.error
+        : entry.isPending
+            ? Colors.blue
+            : colors.primary;
+    const small = TextStyle(fontSize: 10);
+
+    TextSpan field(String label, String? value, Color color) => TextSpan(
+          children: [
+            TextSpan(text: label, style: TextStyle(color: muted)),
+            TextSpan(text: value ?? '--', style: TextStyle(color: color)),
+          ],
+        );
+
+    final rows = <TextSpan>[
+      switch (entry) {
+        HttpLogEntry() => field('[${entry.method}] ', entry.url, Colors.blue),
+        SocketRequestLogEntry() => field('Event: ', entry.event, Colors.blue),
+        EventLogEntry() => field(
+            'Event: ',
+            '${entry.event}  (${entry.source})',
+            Colors.blue,
+          ),
+      },
+      field('Page: ', entry.pageName, Colors.orange),
+      if (entry is HttpLogEntry && entry.statusCode != null)
+        field(
+          'Status: ',
+          '${entry.statusCode}',
+          entry.statusCode! >= 400 ? colors.error : Colors.green,
+        ),
+      if (entry is EventLogEntry)
+        field('Received at: ', formatClock(entry.receivedAt), Colors.blue)
+      else
+        field('Sent at: ', formatClock(entry.timestamp), Colors.blue),
+      if (_durationOf(entry) case final duration?)
+        field('Took: ', formatDuration(duration), Colors.pinkAccent)
+      else if (entry.isPending)
+        TextSpan(text: '(waiting for answer)', style: TextStyle(color: muted)),
+      if (entry.error case final error?)
+        field('Error: ', error.split('\n').first, colors.error),
+    ];
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 28,
+            child: Column(
+              children: [
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '#${entry.id}',
+                    style: TextStyle(fontSize: 8, color: muted),
+                  ),
+                ),
+                Icon(iconFor(entry.key.type), size: 14, color: muted),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Card.filled(
+              margin: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(6),
+              ),
+              color: tint.withValues(alpha: 0.1),
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.label,
+                          size: 14,
+                          color: colorFor(entry.key.name),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            entry.baseUrl ?? entry.key.host ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: small.copyWith(color: colors.primary),
+                          ),
+                        ),
+                        EverySecond(
+                          builder: (context) => Text(
+                            '${formatDuration(DateTime.now().difference(entry.timestamp))} ago',
+                            style: small.copyWith(color: Colors.orange),
+                          ),
+                        ),
+                      ],
+                    ),
+                    for (final row in rows)
+                      Text.rich(
+                        row,
+                        style: small,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Duration? _durationOf(NetworkLogEntry entry) => switch (entry) {
+        HttpLogEntry() => entry.duration,
+        SocketRequestLogEntry() => entry.duration,
+        EventLogEntry() => null,
+      };
+}
