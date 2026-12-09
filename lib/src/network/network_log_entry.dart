@@ -68,13 +68,16 @@ sealed class NetworkLogEntry extends ChangeNotifier {
 
   /// Rebuilds an entry from [toJson]'s output, marked [restored]. Throws a
   /// [FormatException] when [json] is not one.
-  static NetworkLogEntry fromJson(Map<String, dynamic> json) {
+  ///
+  /// [id] replaces the saved number, as [PocketLogNetwork.reserveIds] gives
+  /// it, so a restored entry never shares a number with a new one.
+  static NetworkLogEntry fromJson(Map<String, dynamic> json, {int? id}) {
     const sanitizer = PocketLogSanitizer(redact: false);
     DateTime? time(String key) =>
         json[key] is String ? DateTime.tryParse(json[key] as String) : null;
     Map<String, dynamic>? map(String key) =>
         json[key] is Map ? Map<String, dynamic>.from(json[key] as Map) : null;
-    final id = json['id'] is int ? json['id'] as int : -1;
+    id ??= json['id'] is int ? json['id'] as int : -1;
     final pageName = json['pageName'] as String?;
     final baseUrl = json['baseUrl'] as String?;
     final callSite = json['callSite'] as String?;

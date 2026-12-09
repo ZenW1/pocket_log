@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_log/pocket_log.dart';
+import 'package:pocket_log/src/export/persistence.dart';
 
 void _fill(PocketLog tool) {
   tool.network.startHttp(
@@ -161,6 +162,125 @@ void main() {
       expect((saved['console'] as List).single['message'], 'newest');
     });
 
+    test('restored entries get new numbers, never reused', () async {
+      final store = PocketLogMemoryStore();
+      await tool.persistTo(store);
+      tool.console.log('x');
+      await tool.flushLogs();
+
+      final next = PocketLog();
+      next.network.startHttp(method: 'GET', url: 'https://a/early');
+      await next.persistTo(store);
+      next.network.startHttp(method: 'GET', url: 'https://a/later');
+      final ids = [for (final e in next.network.logs.items) e.id];
+      expect(ids.toSet().length, ids.length, reason: 'ids: $ids');
+      expect(next.network.logs.items.last.id, greaterThan(ids.first));
+    });
+
+    test('a save encodes only what changed', () async {
+      final store = PocketLogMemoryStore();
+      final persistence = PocketLogPersistence(
+        store: store,
+        network: tool.network,
+        console: tool.console,
+      );
+      await persistence.start();
+      tool.console.log('one');
+      await persistence.flush();
+      final first = persistence.encodeCount;
+      expect(first, 7, reason: '4 entries and 3 lines');
+
+      tool.console.log('two');
+      await persistence.flush();
+      expect(persistence.encodeCount - first, 1);
+
+      // An entry that completes is encoded again.
+      final pending = tool.network.startHttp(method: 'GET', url: 'https://a/p');
+      await persistence.flush();
+      final before = persistence.encodeCount;
+      pending.complete(statusCode: 200, data: {'late': true});
+      await persistence.flush();
+      expect(persistence.encodeCount - before, 1);
+      final saved = jsonDecode(store.data!) as Map<String, dynamic>;
+      expect((saved['network'] as List).last['response'], {'late': true});
+      await persistence.stop();
+    });
+
+    test('a big log saves fast and within maxBytes, newest kept', () async {
+      final big = PocketLog();
+      final body = 'x' * 50000;
+      for (var i = 0; i < 200; i++) {
+        big.network
+            .startHttp(method: 'GET', url: 'https://a/$i')
+            .complete(statusCode: 200, data: body);
+      }
+      final store = PocketLogMemoryStore();
+      await big.persistTo(store, maxBytes: 1024 * 1024);
+      big.console.log('go');
+
+      final watch = Stopwatch()..start();
+      await big.flushLogs();
+      final firstSave = watch.elapsedMilliseconds;
+      expect(store.data!.length, lessThanOrEqualTo(1024 * 1024));
+      final saved = jsonDecode(store.data!) as Map<String, dynamic>;
+      final urls = [for (final e in saved['network'] as List) e['url']];
+      expect(urls.last, 'https://a/199');
+      expect(urls.length, lessThan(200));
+
+      watch.reset();
+      big.console.log('again');
+      await big.flushLogs();
+      expect(watch.elapsedMilliseconds, lessThan(firstSave + 50));
+      expect(watch.elapsedMilliseconds, lessThan(100));
+      await big.stopPersisting();
+    });
+
+    test('long bodies are cut in the save, not in memory', () async {
+      final store = PocketLogMemoryStore();
+      await tool.persistTo(store, keepBodyChars: 10);
+      final entry = tool.network.startHttp(method: 'GET', url: 'https://a/b')
+        ..complete(statusCode: 200, data: 'y' * 30);
+      await tool.flushLogs();
+      expect(entry.response, 'y' * 30);
+      final saved = jsonDecode(store.data!) as Map<String, dynamic>;
+      expect(
+        (saved['network'] as List).last['response'],
+        '${'y' * 10}…[truncated 20 chars]',
+      );
+      await tool.stopPersisting();
+    });
+
+    test('one write at a time, and the last change is never lost', () async {
+      final store = _SlowStore();
+      await tool.persistTo(store);
+      tool.console.log('a');
+      final first = tool.flushLogs();
+      tool.console.log('b');
+      final second = tool.flushLogs();
+      await Future.wait([first, second]);
+      await tool.flushLogs();
+      expect(store.maxConcurrent, 1);
+      final saved = jsonDecode(store.data!) as Map<String, dynamic>;
+      expect((saved['console'] as List).first['message'], 'b');
+      await tool.stopPersisting();
+    });
+
+    test('a version 1 save from before this change still restores', () async {
+      const old =
+          '{"format":"pocket_log","version":1,"savedAt":"2026-01-01T00:00:00.000",'
+          '"network":[{"type":"http","id":3,"method":"GET","url":"https://a/old",'
+          '"sentAt":"2026-01-01T00:00:00.000","statusCode":200,'
+          '"receivedAt":"2026-01-01T00:00:00.250"}],'
+          '"console":[{"message":"old line","createdAt":"2026-01-01T00:00:00.000","isError":true}]}';
+      final next = PocketLog();
+      await next.persistTo(PocketLogMemoryStore(old));
+      final entry = next.network.logs.items.single as HttpLogEntry;
+      expect(entry.url, 'https://a/old');
+      expect(entry.duration, const Duration(milliseconds: 250));
+      expect(next.console.entries.items.single.isError, isTrue);
+      await next.stopPersisting();
+    });
+
     test('an unreadable save is ignored', () async {
       final next = PocketLog();
       await next.persistTo(PocketLogMemoryStore('not json'));
@@ -218,4 +338,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(shared!.name, endsWith('.json'));
   });
+}
+
+/// A store whose writes take a while, recording how many overlap.
+class _SlowStore extends PocketLogMemoryStore {
+  int _running = 0;
+  int maxConcurrent = 0;
+
+  @override
+  Future<void> write(String data) async {
+    _running++;
+    if (_running > maxConcurrent) maxConcurrent = _running;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await super.write(data);
+    _running--;
+  }
 }

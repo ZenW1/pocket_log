@@ -198,12 +198,16 @@ class PocketLog {
   /// happened before a crash. The previous session's entries are loaded
   /// first, marked as restored.
   ///
-  /// Keeps the newest [keepNetwork] requests and [keepConsole] lines. Call
+  /// Keeps the newest [keepNetwork] requests and [keepConsole] lines, in
+  /// about [maxBytes] characters at most. Each finished entry is encoded
+  /// once, so a save costs little however long the log is. Call
   /// it once, early, after setting [enabled].
   Future<void> persistTo(
     PocketLogStore store, {
     int keepNetwork = 200,
     int keepConsole = 500,
+    int maxBytes = 1024 * 1024,
+    int keepBodyChars = 8000,
   }) async {
     await stopPersisting();
     final persistence = PocketLogPersistence(
@@ -212,6 +216,8 @@ class PocketLog {
       console: console,
       keepNetwork: keepNetwork,
       keepConsole: keepConsole,
+      maxBytes: maxBytes,
+      keepBodyChars: keepBodyChars,
     );
     _persistence = persistence;
     await persistence.start();

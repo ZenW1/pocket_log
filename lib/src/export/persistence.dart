@@ -22,6 +22,8 @@ class PocketLogPersistence {
     this.keepNetwork = 200,
     this.keepConsole = 500,
     this.debounce = const Duration(seconds: 1),
+    this.maxBytes = 1024 * 1024,
+    this.keepBodyChars = 8000,
   });
 
   final PocketLogStore store;
@@ -30,6 +32,24 @@ class PocketLogPersistence {
   final int keepNetwork;
   final int keepConsole;
   final Duration debounce;
+
+  /// Longer text inside a saved entry (a body, a header) is cut to this
+  /// many characters and marked `…[truncated N chars]`. The log in memory
+  /// keeps it whole.
+  final int keepBodyChars;
+
+  /// About the most characters one save writes. The newest requests and
+  /// lines are kept first; older ones are dropped to fit.
+  final int maxBytes;
+
+  // Each finished entry is encoded once, not on every save; an entry that
+  // changes (its answer arrives) is encoded again.
+  final _encoded = Expando<String>('pocket_log.encoded');
+  final _watched = Expando<bool>('pocket_log.watched');
+
+  /// How many entries and lines were encoded so far, for tests.
+  @visibleForTesting
+  int encodeCount = 0;
 
   Timer? _timer;
   bool _writing = false;
@@ -64,11 +84,14 @@ class PocketLogPersistence {
     if (text == null || text.isEmpty) return;
     try {
       final json = jsonDecode(text) as Map<String, dynamic>;
-      final entries = <NetworkLogEntry>[
+      final items = [
         for (final item in json['network'] as List? ?? const [])
-          if (item is Map)
-            if (_tryEntry(Map<String, dynamic>.from(item)) case final entry?)
-              entry,
+          if (item is Map) Map<String, dynamic>.from(item),
+      ];
+      var id = network.reserveIds(items.length);
+      final entries = <NetworkLogEntry>[
+        for (final item in items)
+          if (_tryEntry(item, id++) case final entry?) entry,
       ];
       final lines = <ConsoleEntry>[
         for (final item in json['console'] as List? ?? const [])
@@ -82,9 +105,9 @@ class PocketLogPersistence {
     }
   }
 
-  static NetworkLogEntry? _tryEntry(Map<String, dynamic> json) {
+  static NetworkLogEntry? _tryEntry(Map<String, dynamic> json, int id) {
     try {
-      return NetworkLogEntry.fromJson(json);
+      return NetworkLogEntry.fromJson(json, id: id);
     } catch (_) {
       return null;
     }
@@ -128,21 +151,71 @@ class PocketLogPersistence {
     }
   }
 
+  String _encodeEntry(NetworkLogEntry entry) {
+    final cached = _encoded[entry];
+    if (cached != null) return cached;
+    if (_watched[entry] != true) {
+      _watched[entry] = true;
+      entry.addListener(() => _encoded[entry] = null);
+    }
+    encodeCount++;
+    final text = jsonEncode(
+      _capped(entry.toJson()),
+      toEncodable: (value) => '$value',
+    );
+    // A pending entry will change; encoding it again next time is right.
+    if (!entry.isPending) _encoded[entry] = text;
+    return text;
+  }
+
+  Object? _capped(Object? value) => switch (value) {
+        String() when value.length > keepBodyChars =>
+          '${value.substring(0, keepBodyChars)}'
+              '…[truncated ${value.length - keepBodyChars} chars]',
+        Map() => {
+            for (final entry in value.entries)
+              '${entry.key}': _capped(entry.value),
+          },
+        List() => [for (final item in value) _capped(item)],
+        _ => value,
+      };
+
+  String _encodeLine(ConsoleEntry line) {
+    final cached = _encoded[line];
+    if (cached != null) return cached;
+    encodeCount++;
+    return _encoded[line] = jsonEncode(_capped(line.toJson()));
+  }
+
   String _encode() {
     final entries = network.logs.items;
     final lines = console.entries.items;
-    return jsonEncode({
-      'format': 'pocket_log',
-      'version': 1,
-      'savedAt': DateTime.now().toIso8601String(),
-      'network': [
-        for (final entry in entries.skip(
-          entries.length > keepNetwork ? entries.length - keepNetwork : 0,
-        ))
-          entry.toJson(),
-      ],
-      'console': [for (final line in lines.take(keepConsole)) line.toJson()],
-    }, toEncodable: (value) => '$value');
+    var budget = maxBytes - 200;
+
+    // Newest first, until the share of the budget runs out.
+    final networkBudget = lines.isEmpty ? budget : budget * 3 ~/ 4;
+    final kept = <String>[];
+    var used = 0;
+    for (var i = entries.length - 1; i >= 0 && kept.length < keepNetwork; i--) {
+      final text = _encodeEntry(entries[i]);
+      if (used + text.length + 1 > networkBudget) break;
+      used += text.length + 1;
+      kept.add(text);
+    }
+    budget -= used;
+
+    final keptLines = <String>[];
+    for (final line in lines.take(keepConsole)) {
+      final text = _encodeLine(line);
+      if (text.length + 1 > budget) break;
+      budget -= text.length + 1;
+      keptLines.add(text);
+    }
+
+    return '{"format":"pocket_log","version":1,'
+        '"savedAt":${jsonEncode(DateTime.now().toIso8601String())},'
+        '"network":[${kept.reversed.join(',')}],'
+        '"console":[${keptLines.join(',')}]}';
   }
 
   /// Stops saving. Writes what is pending first.

@@ -71,6 +71,14 @@ class PocketLogNetwork {
     logs.trimTo(maxEntries, newestFirst: false);
   }
 
+  /// Reserves [count] entry numbers, so entries rebuilt from JSON never
+  /// share a number with this session's. Returns the first.
+  int reserveIds(int count) {
+    final first = _nextId;
+    _nextId += count;
+    return first;
+  }
+
   /// Whether new entries are recorded. While off, the start methods still
   /// return an entry, but it holds nothing and is not kept.
   bool get isEnabled => _isEnabled();
