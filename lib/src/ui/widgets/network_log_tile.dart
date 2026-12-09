@@ -80,6 +80,11 @@ class NetworkLogTile extends StatelessWidget {
         TextSpan(text: '(waiting for answer)', style: TextStyle(color: muted)),
       if (entry is HttpLogEntry && entry.simulation != null)
         field('Simulated: ', entry.simulation, Colors.deepPurple),
+      if (entry.restored)
+        TextSpan(
+          text: 'From the previous session',
+          style: TextStyle(color: muted, fontStyle: FontStyle.italic),
+        ),
       if (entry.error case final error?)
         field('Error: ', error.split('\n').first, colors.error),
     ];

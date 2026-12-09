@@ -9,6 +9,9 @@ import 'package:http/http.dart' as http;
 
 import 'console/pocket_log_console.dart';
 import 'core/sanitizer.dart';
+import 'export/export.dart';
+import 'export/persistence.dart';
+import 'export/store.dart';
 import 'navigation/pocket_log_navigator_observer.dart';
 import 'network/dio_interceptor.dart';
 import 'network/http_client.dart';
@@ -164,6 +167,64 @@ class PocketLog {
   void hideButton() {
     isOpen.value = false;
     isButtonVisible.value = false;
+  }
+
+  /// Called by the Network page's "Share…" export, to hand the file to the
+  /// platform's share sheet or save it. The menu item shows only when set.
+  ///
+  /// ```dart
+  /// // with share_plus
+  /// PocketLog.instance.onExport = (file) => SharePlus.instance.share(
+  ///   ShareParams(files: [
+  ///     XFile.fromData(utf8.encode(file.content),
+  ///         name: file.name, mimeType: file.mimeType),
+  ///   ]),
+  /// );
+  /// ```
+  Future<void> Function(PocketLogExportFile file)? onExport;
+
+  /// The HTTP log as a HAR file, which Chrome DevTools opens directly.
+  PocketLogExportFile exportHar() => PocketLogExport.har(network.logs.items);
+
+  /// The whole network log and console as JSON.
+  PocketLogExportFile exportJson() => PocketLogExport.json(
+        network: network.logs.items,
+        console: console.entries.items,
+      );
+
+  PocketLogPersistence? _persistence;
+
+  /// Keeps the log in [store] from now on, so the next launch shows what
+  /// happened before a crash. The previous session's entries are loaded
+  /// first, marked as restored.
+  ///
+  /// Keeps the newest [keepNetwork] requests and [keepConsole] lines. Call
+  /// it once, early, after setting [enabled].
+  Future<void> persistTo(
+    PocketLogStore store, {
+    int keepNetwork = 200,
+    int keepConsole = 500,
+  }) async {
+    await stopPersisting();
+    final persistence = PocketLogPersistence(
+      store: store,
+      network: network,
+      console: console,
+      keepNetwork: keepNetwork,
+      keepConsole: keepConsole,
+    );
+    _persistence = persistence;
+    await persistence.start();
+  }
+
+  /// Writes any pending change to the store now.
+  Future<void> flushLogs() async => _persistence?.flush();
+
+  /// Stops saving; what was saved stays in the store.
+  Future<void> stopPersisting() async {
+    final persistence = _persistence;
+    _persistence = null;
+    await persistence?.stop();
   }
 
   /// Clears the network log and console, as on sign-out.

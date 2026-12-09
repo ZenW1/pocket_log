@@ -30,6 +30,16 @@ class ObservableList<T> extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Inserts every item of [items] at [index], notifying once.
+  void insertAll(int index, Iterable<T> items) {
+    final before = _items.length;
+    _items.insertAll(index, items);
+    if (_items.length != before) notifyListeners();
+  }
+
+  /// Adds every item of [items] at the end, notifying once.
+  void addAll(Iterable<T> items) => insertAll(_items.length, items);
+
   bool remove(T item) {
     final removed = _items.remove(item);
     if (removed) notifyListeners();

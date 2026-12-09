@@ -14,6 +14,8 @@ export 'src/core/sanitizer.dart' show PocketLogSanitizer;
 export 'src/pocket_log_controller.dart' show PocketLog;
 export 'src/navigation/pocket_log_navigator_observer.dart'
     show PocketLogNavigatorObserver, PocketLogRouteLabel;
+export 'src/export/export.dart' show PocketLogExport, PocketLogExportFile;
+export 'src/export/store.dart' show PocketLogMemoryStore, PocketLogStore;
 export 'src/network/dio_interceptor.dart' show PocketLogDioInterceptor;
 export 'src/network/http_client.dart' show PocketLogHttpClient;
 export 'src/network/network_filter.dart'

@@ -59,6 +59,18 @@ class PocketLogNetwork {
 
   int _nextId = 0;
 
+  final _changes = _Changes();
+
+  /// Fires when an entry is added, updated (its answer arrived) or removed.
+  Listenable get changes => Listenable.merge([logs, _changes]);
+
+  /// Puts entries read back from an earlier session before the current
+  /// ones, oldest first. They are kept, and trimmed, like any other.
+  void restoreEntries(Iterable<NetworkLogEntry> entries) {
+    logs.insertAll(0, entries);
+    logs.trimTo(maxEntries, newestFirst: false);
+  }
+
   /// Whether new entries are recorded. While off, the start methods still
   /// return an entry, but it holds nothing and is not kept.
   bool get isEnabled => _isEnabled();
@@ -68,6 +80,7 @@ class PocketLogNetwork {
 
   T _add<T extends NetworkLogEntry>(T entry) {
     if (!isEnabled) return entry;
+    entry.addListener(_changes.fire);
     if (_onError case final onError?) {
       var reported = false;
       void check() {
@@ -191,4 +204,8 @@ class PocketLogNetwork {
     }
     return kept.isEmpty ? null : _sanitizer().text(kept.join('\n'));
   }
+}
+
+class _Changes extends ChangeNotifier {
+  void fire() => notifyListeners();
 }

@@ -225,24 +225,28 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
               final isCurrent = _current != -1 && _matches[_current] == index;
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                child: SelectableText.rich(
-                  TextSpan(
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontFamily: 'monospace',
-                      fontFamilyFallback: ['Menlo', 'Courier', 'Courier New'],
+                child: Opacity(
+                  // Lines from the previous session are dimmed.
+                  opacity: entry.restored ? 0.55 : 1,
+                  child: SelectableText.rich(
+                    TextSpan(
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontFamily: 'monospace',
+                        fontFamilyFallback: ['Menlo', 'Courier', 'Courier New'],
+                      ),
+                      children: [
+                        TextSpan(
+                          text: '[${formatClock(entry.createdAt)}]> ',
+                          style: const TextStyle(color: Colors.yellow),
+                        ),
+                        ..._highlight(
+                          entry.message,
+                          entry.isError ? Colors.redAccent : Colors.white,
+                          isCurrent,
+                        ),
+                      ],
                     ),
-                    children: [
-                      TextSpan(
-                        text: '[${formatClock(entry.createdAt)}]> ',
-                        style: const TextStyle(color: Colors.yellow),
-                      ),
-                      ..._highlight(
-                        entry.message,
-                        entry.isError ? Colors.redAccent : Colors.white,
-                        isCurrent,
-                      ),
-                    ],
                   ),
                 ),
               );

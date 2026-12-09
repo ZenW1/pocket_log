@@ -2,8 +2,11 @@
 // Flutter releases before 3.47.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/observable_list.dart';
+import '../../export/export.dart';
+import '../../pocket_log_controller.dart';
 import '../../network/network_filter.dart';
 import '../../network/network_log_entry.dart';
 import '../widgets/format.dart';
@@ -88,6 +91,7 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
         ),
       ),
       actions: [
+        _ExportMenu(tool: PocketLogScope.toolOf(context)),
         IconButton(
           tooltip: 'Hidden entries',
           onPressed: () => Navigator.of(context).push(
@@ -167,6 +171,51 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
             );
           },
         ),
+      ],
+    );
+  }
+}
+
+/// Copy or share the log as HAR or JSON.
+class _ExportMenu extends StatelessWidget {
+  const _ExportMenu({required this.tool});
+
+  final PocketLog tool;
+
+  Future<void> _run(BuildContext context, String action) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void say(String text) => messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+    final PocketLogExportFile file =
+        action.endsWith('har') ? tool.exportHar() : tool.exportJson();
+    try {
+      if (action.startsWith('share')) {
+        await tool.onExport!(file);
+      } else {
+        await Clipboard.setData(ClipboardData(text: file.content));
+        say('Copied ${file.name}');
+      }
+    } catch (error) {
+      say('Export failed: $error');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canShare = tool.onExport != null;
+    return PopupMenuButton<String>(
+      tooltip: 'Export',
+      icon: const Icon(Icons.ios_share_rounded),
+      onSelected: (action) => _run(context, action),
+      itemBuilder: (_) => [
+        if (canShare) ...const [
+          PopupMenuItem(value: 'share_har', child: Text('Share as HAR…')),
+          PopupMenuItem(value: 'share_json', child: Text('Share as JSON…')),
+          PopupMenuDivider(),
+        ],
+        const PopupMenuItem(value: 'copy_har', child: Text('Copy as HAR')),
+        const PopupMenuItem(value: 'copy_json', child: Text('Copy as JSON')),
       ],
     );
   }

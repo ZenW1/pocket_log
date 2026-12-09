@@ -50,6 +50,82 @@ sealed class NetworkLogEntry extends ChangeNotifier {
   /// The app frames that led to this entry, when the logger captures them.
   final String? callSite;
 
+  /// Whether the entry was read back from an earlier session's saved log.
+  bool restored = false;
+
+  /// A plain JSON map of everything the entry recorded, for export and for
+  /// saving. [NetworkLogEntry.fromJson] reads it back.
+  Map<String, dynamic> toJson();
+
+  Map<String, dynamic> _baseJson(String type) => {
+        'type': type,
+        'id': id,
+        if (pageName != null) 'pageName': pageName,
+        if (baseUrl != null) 'baseUrl': baseUrl,
+        if (callSite != null) 'callSite': callSite,
+        if (error != null) 'error': error,
+      };
+
+  /// Rebuilds an entry from [toJson]'s output, marked [restored]. Throws a
+  /// [FormatException] when [json] is not one.
+  static NetworkLogEntry fromJson(Map<String, dynamic> json) {
+    const sanitizer = PocketLogSanitizer(redact: false);
+    DateTime? time(String key) =>
+        json[key] is String ? DateTime.tryParse(json[key] as String) : null;
+    Map<String, dynamic>? map(String key) =>
+        json[key] is Map ? Map<String, dynamic>.from(json[key] as Map) : null;
+    final id = json['id'] is int ? json['id'] as int : -1;
+    final pageName = json['pageName'] as String?;
+    final baseUrl = json['baseUrl'] as String?;
+    final callSite = json['callSite'] as String?;
+    final NetworkLogEntry entry = switch (json['type']) {
+      'http' => HttpLogEntry(
+          id: id,
+          sanitizer: sanitizer,
+          pageName: pageName,
+          baseUrl: baseUrl,
+          callSite: callSite,
+          method: json['method'] as String? ?? 'GET',
+          url: json['url'] as String? ?? '',
+          requestHeaders: map('requestHeaders'),
+          payload: json['payload'],
+          sentAt: time('sentAt'),
+        )
+          ..statusCode = json['statusCode'] as int?
+          ..responseHeaders = map('responseHeaders')
+          ..response = json['response']
+          ..receivedAt = time('receivedAt')
+          ..simulation = json['simulation'] as String?,
+      'socket_request' => SocketRequestLogEntry(
+          id: id,
+          sanitizer: sanitizer,
+          pageName: pageName,
+          baseUrl: baseUrl,
+          callSite: callSite,
+          namespace: json['namespace'] as String? ?? '/',
+          event: json['event'] as String? ?? '',
+          payload: json['payload'],
+          sentAt: time('sentAt'),
+        )
+          ..response = json['response']
+          ..receivedAt = time('receivedAt'),
+      'event' => EventLogEntry(
+          id: id,
+          sanitizer: sanitizer,
+          pageName: pageName,
+          baseUrl: baseUrl,
+          callSite: callSite,
+          source: json['source'] as String? ?? '',
+          event: json['event'] as String? ?? '',
+          data: json['data'],
+          receivedAt: time('receivedAt'),
+        ),
+      final type => throw FormatException('Unknown entry type', type),
+    };
+    if (json['error'] case final String error) entry._error = error;
+    return entry..restored = true;
+  }
+
   String? _error;
 
   /// The failure, already sanitised for display.
@@ -176,6 +252,21 @@ class HttpLogEntry extends NetworkLogEntry {
         statusCode?.toString() == q;
   }
 
+  @override
+  Map<String, dynamic> toJson() => {
+        ..._baseJson('http'),
+        'method': method,
+        'url': url,
+        'sentAt': sentAt.toIso8601String(),
+        if (requestHeaders != null) 'requestHeaders': requestHeaders,
+        if (payload != null) 'payload': payload,
+        if (statusCode != null) 'statusCode': statusCode,
+        if (responseHeaders != null) 'responseHeaders': responseHeaders,
+        if (response != null) 'response': response,
+        if (receivedAt != null) 'receivedAt': receivedAt!.toIso8601String(),
+        if (simulation != null) 'simulation': simulation,
+      };
+
   /// A cURL command that repeats the request, as far as the log can tell.
   String toCurl() {
     final buffer = StringBuffer("curl -X $method '${_shellQuote(url)}'");
@@ -255,6 +346,17 @@ class SocketRequestLogEntry extends NetworkLogEntry {
   @override
   PocketLogKey get key => PocketLogKey('socket_request', baseUrl, event);
 
+  @override
+  Map<String, dynamic> toJson() => {
+        ..._baseJson('socket_request'),
+        'namespace': namespace,
+        'event': event,
+        'sentAt': sentAt.toIso8601String(),
+        if (payload != null) 'payload': payload,
+        if (response != null) 'response': response,
+        if (receivedAt != null) 'receivedAt': receivedAt!.toIso8601String(),
+      };
+
   void complete(Object? data) {
     response = sanitizer.snapshot(data);
     receivedAt = DateTime.now();
@@ -317,6 +419,15 @@ class EventLogEntry extends NetworkLogEntry {
 
   @override
   PocketLogKey get key => PocketLogKey('event', baseUrl ?? source, event);
+
+  @override
+  Map<String, dynamic> toJson() => {
+        ..._baseJson('event'),
+        'source': source,
+        'event': event,
+        'receivedAt': receivedAt.toIso8601String(),
+        if (data != null) 'data': data,
+      };
 
   @override
   bool matches(String query) {

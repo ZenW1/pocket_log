@@ -12,11 +12,30 @@ class ConsoleEntry {
     required this.message,
     required this.createdAt,
     this.isError = false,
+    this.restored = false,
   });
 
   final String message;
   final DateTime createdAt;
   final bool isError;
+
+  /// Whether the line was read back from an earlier session's saved log.
+  final bool restored;
+
+  Map<String, dynamic> toJson() => {
+        'message': message,
+        'createdAt': createdAt.toIso8601String(),
+        if (isError) 'isError': true,
+      };
+
+  /// Reads back [toJson]'s output.
+  factory ConsoleEntry.fromJson(Map<String, dynamic> json) => ConsoleEntry(
+        message: json['message'] as String? ?? '',
+        createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+        isError: json['isError'] == true,
+        restored: true,
+      );
 }
 
 /// The debug tool's Console page: an in-app view of `debugPrint` output and
@@ -68,6 +87,13 @@ class PocketLogConsole {
   }
 
   void clear() => entries.clear();
+
+  /// Puts lines read back from an earlier session after the current ones
+  /// (they are older), newest first.
+  void restoreEntries(Iterable<ConsoleEntry> lines) {
+    entries.addAll(lines);
+    entries.trimTo(maxEntries, newestFirst: true);
+  }
 
   /// Copies every `debugPrint` into the console. The original output still
   /// reaches the IDE and device log.

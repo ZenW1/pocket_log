@@ -5,7 +5,36 @@ import 'package:dio/dio.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:pocket_log/pocket_log.dart';
+
+/// About 4 MB of JSON: 2,000 records of 40 fields.
+final _hugeJson = jsonEncode([
+  for (var i = 0; i < 2000; i++)
+    {for (var j = 0; j < 40; j++) 'field$j': 'value $i $j with some padding'},
+]);
+
+class _HugeAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async =>
+      ResponseBody.fromString(_hugeJson, 200, headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      });
+
+  @override
+  void close({bool force = false}) {}
+}
+
+int _leaves(dynamic value) => switch (value) {
+      Map() => value.values.fold(0, (sum, v) => sum + _leaves(v)),
+      List() => value.fold(0, (sum, v) => sum + _leaves(v)),
+      _ => 1,
+    };
 
 class _EchoAdapter implements HttpClientAdapter {
   @override
@@ -175,6 +204,54 @@ void main() {
       // Each container cut short adds one summary line.
       expect(leaves, lessThanOrEqualTo(sanitizer.maxNodes + 2));
       expect(watch.elapsedMilliseconds, lessThan(1000));
+    });
+  });
+
+  group('a multi-megabyte response', () {
+    test('through Dio: the app gets it whole, the log keeps a capped copy',
+        () async {
+      expect(_hugeJson.length, greaterThan(3000000));
+      final tool = PocketLog();
+      final dio = Dio()
+        ..httpClientAdapter = _HugeAdapter()
+        ..interceptors.add(tool.dioInterceptor());
+
+      final watch = Stopwatch()..start();
+      final response = await dio.get<dynamic>('https://a.example.com/big');
+      watch.stop();
+
+      expect((response.data as List).length, 2000);
+      final entry = tool.network.logs.items.single as HttpLogEntry;
+      expect(_leaves(entry.response), lessThanOrEqualTo(20002));
+      expect(entry.toMarkdown().length, lessThan(_hugeJson.length));
+      // Generous, for slow CI machines; uncapped this takes several seconds
+      // and holds a second copy of the whole body.
+      expect(watch.elapsedMilliseconds, lessThan(3000));
+    });
+
+    test('through http: the body text is cut, not decoded', () async {
+      final tool = PocketLog();
+      final client = tool.httpClient(
+        inner: MockClient((_) async => http.Response(_hugeJson, 200,
+            headers: {'content-type': 'application/json'})),
+      );
+      final response = await client.get(Uri.parse('https://a.example.com/big'));
+      expect(response.body.length, _hugeJson.length);
+
+      final entry = tool.network.logs.items.single as HttpLogEntry;
+      // Past maxLoggedBytes (1 MB) only the size is kept.
+      expect(entry.response,
+          '<${utf8.encode(_hugeJson).length} bytes, not logged>');
+    });
+
+    test('a long JSON string is kept as capped text', () {
+      final tool = PocketLog();
+      tool.network
+          .startHttp(method: 'GET', url: 'https://a/x')
+          .complete(statusCode: 200, data: _hugeJson);
+      final entry = tool.network.logs.items.single as HttpLogEntry;
+      expect(entry.response, isA<String>());
+      expect((entry.response as String).length, lessThan(60000));
     });
   });
 }
