@@ -30,6 +30,8 @@ enum PocketLogFeature {
 /// `PocketLogPage`), or an [onTap] to run an action in place — switch the
 /// language, clear a session, fire a test notification.
 class PocketLogItem {
+  /// Creates a tile. It needs an [onTap] or a [pageBuilder]; given both, the
+  /// page opens and [onTap] is not called.
   const PocketLogItem({
     required this.icon,
     required this.title,
@@ -43,7 +45,10 @@ class PocketLogItem {
           'A PocketLogItem needs an onTap or a pageBuilder',
         );
 
+  /// The tile's icon.
   final IconData icon;
+
+  /// The tile's label.
   final String title;
 
   /// The tile's tint; the theme's primary colour when omitted.
@@ -55,6 +60,7 @@ class PocketLogItem {
   /// Builds a page that is pushed inside the sheet when the tile is tapped.
   final WidgetBuilder? pageBuilder;
 
+  /// Runs when the tile is long-pressed. [context] is inside the sheet.
   final void Function(BuildContext context)? onLongPress;
 
   /// Closes the sheet after [onTap] runs, for actions whose result shows in

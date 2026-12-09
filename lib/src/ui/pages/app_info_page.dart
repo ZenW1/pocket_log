@@ -12,8 +12,10 @@ import '../widgets/json_view.dart';
 /// Shows whatever the app passed as `appInfo`, plus a few things Flutter
 /// knows about the screen. Read fresh each time the page opens.
 class PocketLogAppInfoPage extends StatelessWidget {
+  /// Creates the page, reading [info] each time it builds.
   const PocketLogAppInfoPage({super.key, required this.info});
 
+  /// Returns the app's own values to show, such as version or flavor.
   final Map<String, Object?> Function() info;
 
   Map<String, Object?> _collect(BuildContext context) {

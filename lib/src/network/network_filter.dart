@@ -8,6 +8,7 @@ import 'network_log_entry.dart';
 /// through.
 @immutable
 class PocketLogNetworkFilter {
+  /// Creates a filter; with no arguments it lets everything through.
   const PocketLogNetworkFilter({
     this.errorsOnly = false,
     this.pendingOnly = false,
@@ -28,9 +29,11 @@ class PocketLogNetworkFilter {
   /// Hosts as [hostOf] gives them.
   final Set<String> hosts;
 
+  /// Whether the filter lets every entry through.
   bool get isEmpty =>
       !errorsOnly && !pendingOnly && methods.isEmpty && hosts.isEmpty;
 
+  /// Whether [entry] passes every part of the filter.
   bool accepts(NetworkLogEntry entry) {
     if (errorsOnly && !entry.hasError) return false;
     if (pendingOnly && !entry.isPending) return false;
@@ -57,6 +60,7 @@ class PocketLogNetworkFilter {
     };
   }
 
+  /// A copy with the given fields replaced.
   PocketLogNetworkFilter copyWith({
     bool? errorsOnly,
     bool? pendingOnly,
@@ -94,6 +98,7 @@ class PocketLogNetworkFilter {
 /// Counts and timings over a set of entries, for the Network page's summary.
 @immutable
 class PocketLogNetworkStats {
+  /// Creates stats from counts and timings already worked out.
   const PocketLogNetworkStats({
     required this.count,
     required this.failed,
@@ -103,6 +108,7 @@ class PocketLogNetworkStats {
     this.slowest,
   });
 
+  /// Counts and times [entries].
   factory PocketLogNetworkStats.of(Iterable<NetworkLogEntry> entries) {
     var count = 0, failed = 0, pending = 0;
     final durations = <Duration>[];
@@ -133,12 +139,19 @@ class PocketLogNetworkStats {
     );
   }
 
+  /// How many entries there are.
   final int count;
+
+  /// How many entries failed.
   final int failed;
+
+  /// How many entries are still waiting for an answer.
   final int pending;
 
   /// Over the entries that have finished; `null` when none has.
   final Duration? average;
+
+  /// The middle duration of the finished entries; `null` when none has.
   final Duration? median;
 
   /// The finished entry that took longest.

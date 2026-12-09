@@ -8,6 +8,7 @@ import '../widgets/pocket_log_scope.dart';
 
 /// The app's route stack, top first.
 class PocketLogNavigationPage extends StatelessWidget {
+  /// Creates the Navigation page.
   const PocketLogNavigationPage({super.key});
 
   @override

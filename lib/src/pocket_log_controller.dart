@@ -23,7 +23,10 @@ import 'ui/pocket_log_item.dart';
 class PocketLogPageRequest {
   const PocketLogPageRequest._({this.feature, this.builder});
 
+  /// The built-in tool to open, or `null` for a custom page.
   final PocketLogFeature? feature;
+
+  /// Builds the custom page to open, or `null` for a built-in tool.
   final WidgetBuilder? builder;
 }
 
@@ -43,6 +46,9 @@ class PocketLogPageRequest {
 /// app from a service, an interceptor or a GetX controller alike. Most apps
 /// use the shared [instance]; every part of the package falls back to it.
 class PocketLog {
+  /// Creates a tool. [enabled] defaults to on in debug builds only.
+  /// [routeLabel] names routes for the Navigation page and the network log;
+  /// [maxNetworkEntries] and [maxConsoleEntries] cap how much is kept.
   PocketLog({
     this.sanitizer = const PocketLogSanitizer(),
     bool enabled = kDebugMode,
@@ -69,6 +75,7 @@ class PocketLog {
   /// a change at runtime.
   final ValueNotifier<bool> isEnabled;
 
+  /// Whether the tool records anything and shows; see [isEnabled].
   bool get enabled => isEnabled.value;
 
   /// Turning it off closes the panel; what was logged is kept.
@@ -88,8 +95,10 @@ class PocketLog {
   /// `GoRouter(observers: ...)`).
   late final PocketLogNavigatorObserver navigatorObserver;
 
+  /// The network log, shown on the Network page.
   late final PocketLogNetwork network;
 
+  /// The captured console, shown on the Console page.
   late final PocketLogConsole console;
 
   /// Whether the panel is open.
@@ -156,10 +165,13 @@ class PocketLog {
     isOpen.value = true;
   }
 
+  /// Closes the panel.
   void close() => isOpen.value = false;
 
+  /// Opens the panel when closed, closes it when open.
   void toggle() => isOpen.value ? close() : open();
 
+  /// Shows the floating button again after [hideButton].
   void showButton() => isButtonVisible.value = true;
 
   /// Hides the button and closes the panel. Bring it back with [showButton]

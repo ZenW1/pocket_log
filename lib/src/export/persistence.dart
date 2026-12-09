@@ -16,6 +16,8 @@ import 'store.dart';
 /// which are written at once: those are the moments a crash is likely to
 /// follow. Also writes when the app goes to the background.
 class PocketLogPersistence {
+  /// Saves [network] and [console] to [store]. [PocketLog.persistTo] builds
+  /// one; the other arguments set the fields of the same name.
   PocketLogPersistence({
     required this.store,
     required this.network,
@@ -28,11 +30,22 @@ class PocketLogPersistence {
     this.keepSimulation = false,
   });
 
+  /// Where the log is saved.
   final PocketLogStore store;
+
+  /// The network log that is saved and restored.
   final PocketLogNetwork network;
+
+  /// The console that is saved and restored.
   final PocketLogConsole console;
+
+  /// The most network entries one save keeps, newest first.
   final int keepNetwork;
+
+  /// The most console lines one save keeps, newest first.
   final int keepConsole;
+
+  /// How long changes are gathered before they are written together.
   final Duration debounce;
 
   /// Longer text inside a saved entry (a body, a header) is cut to this

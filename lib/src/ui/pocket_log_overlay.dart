@@ -35,6 +35,7 @@ import 'widgets/pocket_log_button.dart';
 /// While disabled it draws nothing. It can be flipped at runtime, through
 /// [enabled] or [PocketLog.enabled], without disturbing the app beneath it.
 class PocketLogOverlay extends StatefulWidget {
+  /// Puts the tool's button over [child]; every other argument is optional.
   const PocketLogOverlay({
     super.key,
     required this.child,
@@ -56,6 +57,7 @@ class PocketLogOverlay extends StatefulWidget {
     SingleActivator(LogicalKeyboardKey.keyD, meta: true, shift: true),
   ];
 
+  /// The app the button floats over.
   final Widget child;
 
   /// Whether the tool shows. When omitted, follows [PocketLog.enabled], which

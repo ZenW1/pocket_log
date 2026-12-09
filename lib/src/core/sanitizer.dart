@@ -22,6 +22,8 @@ import 'package:flutter/foundation.dart';
 /// Subclass it to add your own rules; override [isSensitiveKey] for field
 /// names, or [text] for free text.
 class PocketLogSanitizer {
+  /// Creates a sanitizer. Every argument is optional; each sets the field of
+  /// the same name.
   const PocketLogSanitizer({
     this.redact = !kDebugMode,
     this.sensitiveKeys = defaultSensitiveKeys,
@@ -62,6 +64,7 @@ class PocketLogSanitizer {
   /// values are replaced with `…`.
   final int maxNodes;
 
+  /// The [sensitiveKeys] used when none are given, already normalised.
   static const defaultSensitiveKeys = <String>{
     'pin',
     'otp',
@@ -78,6 +81,7 @@ class PocketLogSanitizer {
     'cardnumber',
   };
 
+  /// The [sensitiveKeyFragments] used when none are given.
   static const defaultSensitiveKeyFragments = <String>{
     'token',
     'password',
@@ -232,6 +236,7 @@ class _Budget {
 /// Copies nothing: used while the tool is disabled, so an entry handed back
 /// to the caller costs no work and holds no data.
 class PocketLogInertSanitizer extends PocketLogSanitizer {
+  /// Creates the sanitizer the tool uses while it is disabled.
   const PocketLogInertSanitizer() : super(redact: true);
 
   @override

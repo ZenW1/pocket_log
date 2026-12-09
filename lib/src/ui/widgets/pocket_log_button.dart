@@ -12,6 +12,7 @@ import '../pocket_log_style.dart';
 
 /// The draggable button that opens the tool.
 class PocketLogButton extends StatefulWidget {
+  /// Creates a button that calls [onTap] when tapped.
   const PocketLogButton({
     super.key,
     required this.onTap,
@@ -20,7 +21,10 @@ class PocketLogButton extends StatefulWidget {
     this.simulating,
   });
 
+  /// Runs when the button is tapped.
   final VoidCallback onTap;
+
+  /// How the button looks and moves.
   final PocketLogButtonStyle style;
 
   /// Shown as a red badge while above zero.

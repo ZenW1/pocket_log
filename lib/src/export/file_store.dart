@@ -11,8 +11,10 @@ import 'store.dart';
 /// );
 /// ```
 class PocketLogFileStore implements PocketLogStore {
+  /// Saves to the file at [path], creating its folder when needed.
   PocketLogFileStore(String path) : file = File(path);
 
+  /// The file the log is read from and written to.
   final File file;
 
   @override

@@ -32,8 +32,10 @@ Color colorFor(String value) {
 
 /// Rebuilds once a second, for "time since" labels.
 class EverySecond extends StatefulWidget {
+  /// Creates a widget that calls [builder] again every second.
   const EverySecond({super.key, required this.builder});
 
+  /// Builds the content, once a second.
   final WidgetBuilder builder;
 
   @override

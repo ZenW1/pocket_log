@@ -33,6 +33,7 @@ class PocketLogHttpClient extends http.BaseClient {
   /// Response bodies larger than this are logged as their size only.
   final int maxLoggedBytes;
 
+  /// Where requests are logged: the logger given, or [PocketLog.instance]'s.
   PocketLogNetwork get logger => _logger ?? PocketLog.instance.network;
 
   @override

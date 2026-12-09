@@ -7,6 +7,8 @@ import '../core/observable_list.dart';
 /// One way to bend the network for requests whose URL matches.
 @immutable
 class PocketLogSimulationRule {
+  /// Creates a rule; with no arguments it matches every request and does
+  /// nothing to it.
   const PocketLogSimulationRule({
     this.pattern = '',
     this.method,
@@ -37,8 +39,10 @@ class PocketLogSimulationRule {
   /// Fail as if there were no connection.
   final bool offline;
 
+  /// Whether the rule applies; a disabled rule is kept but ignored.
   final bool enabled;
 
+  /// Whether the rule applies to a [method] request to [url].
   bool matches(String method, Uri url) =>
       enabled &&
       (this.method == null || this.method == method.toUpperCase()) &&
@@ -100,6 +104,7 @@ class PocketLogSimulationRule {
 /// What the simulator decided for one request.
 @immutable
 class PocketLogSimulation {
+  /// Creates a decision; with no arguments the request is left alone.
   const PocketLogSimulation({
     this.delay = Duration.zero,
     this.offline = false,
@@ -107,9 +112,16 @@ class PocketLogSimulation {
     this.body,
   });
 
+  /// How long to wait before the request goes out, or before the fake answer.
   final Duration delay;
+
+  /// Whether to fail as if there were no connection.
   final bool offline;
+
+  /// The status of the fake answer; `null` sends the real request.
   final int? statusCode;
+
+  /// The fake answer's body as given by the rule; see [responseBody].
   final Object? body;
 
   /// Whether the request should not be sent at all.
@@ -119,6 +131,7 @@ class PocketLogSimulation {
   Object? get responseBody =>
       body ?? {'error': 'Simulated by PocketLog', 'statusCode': statusCode};
 
+  /// A short description, such as `fake 503, delayed 2000ms`, for the log.
   String get label => [
         if (offline) 'offline',
         if (statusCode != null) 'fake $statusCode',
@@ -181,6 +194,7 @@ class PocketLogSimulator {
   /// Fires when anything above changes.
   Listenable get changes => Listenable.merge([offline, delay, rules]);
 
+  /// Whether anything is switched on: offline, a delay or an enabled rule.
   bool get isActive =>
       offline.value ||
       delay.value > Duration.zero ||

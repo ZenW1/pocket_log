@@ -7,10 +7,13 @@ import '../../core/json.dart';
 
 /// Pretty-printed, syntax-highlighted, selectable JSON.
 class JsonView extends StatelessWidget {
+  /// Shows [value] as JSON at [fontSize].
   const JsonView({super.key, required this.value, this.fontSize = 11});
 
   /// Any JSON-like value; it is pretty-printed for display.
   final Object? value;
+
+  /// The text size.
   final double fontSize;
 
   /// Highlighting is skipped above this many characters, where a regex pass

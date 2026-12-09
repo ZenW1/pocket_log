@@ -9,6 +9,7 @@ import '../pocket_log_strings.dart';
 /// Gives every page inside the debug sheet its tool and the sheet's scroll
 /// controller, so dragging a page's list also drags the sheet.
 class PocketLogScope extends InheritedWidget {
+  /// Makes [tool], [scrollController] and [strings] available below.
   const PocketLogScope({
     super.key,
     required this.tool,
@@ -17,10 +18,13 @@ class PocketLogScope extends InheritedWidget {
     required super.child,
   });
 
+  /// The tool the sheet belongs to.
   final PocketLog tool;
 
   /// The panel's text.
   final PocketLogStrings strings;
+
+  /// The sheet's scroll controller; `null` unless the panel is a bottom sheet.
   final ScrollController? scrollController;
 
   static PocketLogScope? _maybeOf(BuildContext context) =>

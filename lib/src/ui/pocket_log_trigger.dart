@@ -11,6 +11,7 @@ import '../pocket_log_controller.dart';
 /// PocketLogTrigger(child: Text('Version 1.4.2'))
 /// ```
 class PocketLogTrigger extends StatefulWidget {
+  /// Wraps [child] so [taps] taps within [window] open the tool.
   const PocketLogTrigger({
     super.key,
     required this.child,
@@ -21,6 +22,7 @@ class PocketLogTrigger extends StatefulWidget {
     this.onTriggered,
   });
 
+  /// The widget whose taps are counted.
   final Widget child;
 
   /// How many taps open the tool.
@@ -29,6 +31,7 @@ class PocketLogTrigger extends StatefulWidget {
   /// How long the taps may take, counted from the first.
   final Duration window;
 
+  /// Whether taps are counted; when `false`, [child] is shown as is.
   final bool enabled;
 
   /// The tool to open; [PocketLog.instance] when omitted.

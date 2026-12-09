@@ -66,6 +66,7 @@ PocketLogItem? pocketLogFeatureItem(
 
 /// The panel's first page: every tool, as a grid or a list.
 class PocketLogHomePage extends StatelessWidget {
+  /// Creates the home page; the overlay builds it from its own settings.
   const PocketLogHomePage({
     super.key,
     required this.title,
@@ -77,12 +78,25 @@ class PocketLogHomePage extends StatelessWidget {
     this.tileExtent = 100,
   });
 
+  /// The heading shown above the tiles.
   final String title;
+
+  /// Which built-in tools to show, in order; Hide always comes last.
   final List<PocketLogFeature> features;
+
+  /// Your own tools, placed after the built-in ones.
   final List<PocketLogItem> items;
+
+  /// What the App Info page shows; without it, that tile is left out.
   final Map<String, Object?> Function()? appInfo;
+
+  /// Whether the tools show as a grid or a list.
   final PocketLogHomeLayout layout;
+
+  /// Whether [title] is shown.
   final bool showTitle;
+
+  /// The largest width of a grid tile.
   final double tileExtent;
 
   List<PocketLogItem> _tiles(PocketLog tool, PocketLogStrings strings) {

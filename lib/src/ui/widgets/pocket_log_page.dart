@@ -17,6 +17,7 @@ import 'pocket_log_scope.dart';
 /// )
 /// ```
 class PocketLogPage extends StatelessWidget {
+  /// A page whose content is a list of [slivers], under the app bar.
   const PocketLogPage({
     super.key,
     required this.title,
@@ -36,10 +37,19 @@ class PocketLogPage extends StatelessWidget {
     this.floatingActionButton,
   }) : slivers = [SliverToBoxAdapter(child: child)];
 
+  /// The app bar's title, usually a [Text].
   final Widget title;
+
+  /// The page's content, below the app bar.
   final List<Widget> slivers;
+
+  /// Buttons at the end of the app bar.
   final List<Widget>? actions;
+
+  /// The page's background; the theme's when omitted.
   final Color? backgroundColor;
+
+  /// A button floating over the page, as in [Scaffold].
   final Widget? floatingActionButton;
 
   @override

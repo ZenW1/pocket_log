@@ -11,6 +11,7 @@ import '../widgets/format.dart';
 /// The captured console, newest line first, with search that steps through
 /// every match.
 class PocketLogConsolePage extends StatefulWidget {
+  /// Creates the Console page.
   const PocketLogConsolePage({super.key});
 
   @override

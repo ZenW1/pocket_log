@@ -31,6 +31,7 @@ class PocketLogDioInterceptor extends Interceptor {
   /// The client Resend sends through; no Resend when `null`.
   final Dio? dio;
 
+  /// Where requests are logged: the logger given, or [PocketLog.instance]'s.
   PocketLogNetwork get logger => _logger ?? PocketLog.instance.network;
 
   static const _entryKey = 'pocket_log.entry';

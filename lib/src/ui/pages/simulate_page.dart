@@ -13,6 +13,7 @@ import '../widgets/pocket_log_scope.dart';
 /// Edits the network simulator: offline, a delay for everything, and rules
 /// that fake an answer or slow down matching requests.
 class PocketLogSimulatePage extends StatelessWidget {
+  /// Creates the Simulate page.
   const PocketLogSimulatePage({super.key});
 
   static const _delays = [0, 500, 1000, 2000, 5000, 10000];

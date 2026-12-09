@@ -43,6 +43,7 @@ enum PocketLogThemeMode {
 /// How the floating button looks and moves.
 @immutable
 class PocketLogButtonStyle {
+  /// Creates a button style; every argument is optional.
   const PocketLogButtonStyle({
     this.size = 48,
     this.icon = Icons.bug_report,
@@ -61,6 +62,7 @@ class PocketLogButtonStyle {
   /// The button's diameter.
   final double size;
 
+  /// The button's icon, unless [child] replaces it.
   final IconData icon;
 
   /// Defaults to near-black.
@@ -86,6 +88,7 @@ class PocketLogButtonStyle {
   /// stays out of screenshots and the way. `null` keeps it solid.
   final double? idleOpacity;
 
+  /// How long the button waits untouched before fading to [idleOpacity].
   final Duration idleDelay;
 
   /// Shows how many requests failed since the panel was last opened.
@@ -94,6 +97,7 @@ class PocketLogButtonStyle {
   /// The screen-reader label.
   final String tooltip;
 
+  /// A copy with the given fields replaced.
   PocketLogButtonStyle copyWith({
     double? size,
     IconData? icon,
@@ -140,6 +144,7 @@ class PocketLogButtonStyle {
 /// ```
 @immutable
 class PocketLogStyle {
+  /// Creates a style; every argument is optional.
   const PocketLogStyle({
     this.presentation = PocketLogPresentation.bottomSheet,
     this.homeLayout = PocketLogHomeLayout.grid,
@@ -161,8 +166,14 @@ class PocketLogStyle {
   })  : assert(minSheetSize > 0 && minSheetSize <= initialSheetSize),
         assert(initialSheetSize <= 1);
 
+  /// How the panel appears: a bottom sheet, full screen or a side panel.
   final PocketLogPresentation presentation;
+
+  /// Whether the home page shows its tools as a grid or a list.
   final PocketLogHomeLayout homeLayout;
+
+  /// Whether the panel follows the app's theme or uses its own light or dark
+  /// one.
   final PocketLogThemeMode themeMode;
 
   /// The panel's theme with [PocketLogThemeMode.inherit], instead of the app's.
@@ -171,6 +182,7 @@ class PocketLogStyle {
   /// The colour [PocketLogThemeMode.light] and [PocketLogThemeMode.dark] build from.
   final Color seedColor;
 
+  /// How the floating button looks and moves.
   final PocketLogButtonStyle button;
 
   /// How much of the screen height the bottom sheet first takes.
@@ -218,6 +230,7 @@ class PocketLogStyle {
         : PocketLogPresentation.bottomSheet;
   }
 
+  /// A copy with the given fields replaced.
   PocketLogStyle copyWith({
     PocketLogPresentation? presentation,
     PocketLogHomeLayout? homeLayout,

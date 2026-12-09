@@ -17,6 +17,7 @@ import 'network_detail_page.dart';
 
 /// Every logged request and event, newest first, with search and hiding.
 class PocketLogNetworkPage extends StatefulWidget {
+  /// Creates the Network page.
   const PocketLogNetworkPage({super.key});
 
   @override

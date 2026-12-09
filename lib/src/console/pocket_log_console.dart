@@ -91,6 +91,12 @@ class ConsoleEntry {
 ///   ..captureErrors();
 /// ```
 class PocketLogConsole {
+  /// Creates a console that cleans every line with the sanitizer [sanitizer]
+  /// returns at the time, and keeps at most [maxEntries] lines.
+  ///
+  /// While [isEnabled] returns `false`, [log] records nothing; it defaults to
+  /// always on. Most apps use `PocketLog.instance.console` rather than build
+  /// their own.
   PocketLogConsole({
     required PocketLogSanitizer Function() sanitizer,
     this.maxEntries = 1000,
@@ -165,6 +171,7 @@ class PocketLogConsole {
     entries.trimTo(maxEntries, newestFirst: true);
   }
 
+  /// Removes every line.
   void clear() => entries.clear();
 
   /// Puts lines read back from an earlier session after the current ones

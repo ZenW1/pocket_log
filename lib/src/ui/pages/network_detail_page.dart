@@ -12,8 +12,10 @@ import '../widgets/pocket_log_scope.dart';
 
 /// Everything one entry recorded: headers, bodies, error and call site.
 class PocketLogNetworkDetailPage extends StatelessWidget {
+  /// Creates the page for [entry].
   const PocketLogNetworkDetailPage({super.key, required this.entry});
 
+  /// The entry shown; the page updates as it changes.
   final NetworkLogEntry entry;
 
   Future<void> _copy(BuildContext context, String text, String what) async {

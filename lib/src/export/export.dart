@@ -9,6 +9,7 @@ import '../network/network_log_entry.dart';
 /// A log turned into a file, ready to copy, save or share.
 @immutable
 class PocketLogExportFile {
+  /// Creates a file named [name], holding [content] of type [mimeType].
   const PocketLogExportFile({
     required this.name,
     required this.mimeType,
@@ -17,7 +18,11 @@ class PocketLogExportFile {
 
   /// A file name with its extension, such as `pocket_log_20260101_1204.har`.
   final String name;
+
+  /// The file's MIME type, such as `application/json`.
   final String mimeType;
+
+  /// The file's text.
   final String content;
 }
 

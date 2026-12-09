@@ -14,6 +14,13 @@ import 'simulator.dart';
 /// (another HTTP client, a socket, push notifications) call [startHttp],
 /// [startSocketRequest] or [logEvent] yourself.
 class PocketLogNetwork {
+  /// Creates a logger that cleans entries with the sanitizer [sanitizer]
+  /// returns at the time.
+  ///
+  /// [currentPage] names the screen on top, stored with each entry.
+  /// [onError] runs once for each entry that fails. While [isEnabled] returns
+  /// `false`, nothing is kept. Most apps use `PocketLog.instance.network`
+  /// rather than build their own.
   PocketLogNetwork({
     required PocketLogSanitizer Function() sanitizer,
     String? Function()? currentPage,
@@ -249,10 +256,12 @@ class PocketLogNetwork {
     logEvent(source: source, baseUrl: baseUrl, event: name, data: message);
   }
 
+  /// Hides every entry with [key] from the list; see [hiddenKeys].
   void hide(PocketLogKey key) {
     if (!hiddenKeys.contains(key)) hiddenKeys.add(key);
   }
 
+  /// Shows entries with [key] again.
   void unhide(PocketLogKey key) => hiddenKeys.remove(key);
 
   /// Entries whose kind is not hidden, oldest first.
@@ -264,6 +273,7 @@ class PocketLogNetwork {
     ];
   }
 
+  /// Removes every entry.
   void clear() => logs.clear();
 
   static const _ownFrames = [

@@ -8,11 +8,17 @@ import 'graphql.dart';
 /// same endpoint share a key, so hiding one hides them all.
 @immutable
 class PocketLogKey {
+  /// Creates a key from an entry's [type], [host] and [name].
   const PocketLogKey(this.type, this.host, this.name);
 
   /// `http`, `socket_request` or `event`.
   final String type;
+
+  /// The base URL, or for an event without one, its source.
   final String? host;
+
+  /// The endpoint's path for HTTP (or the GraphQL operation), and the event
+  /// name for sockets and events.
   final String name;
 
   @override
@@ -42,10 +48,14 @@ sealed class NetworkLogEntry extends ChangeNotifier {
 
   /// Increases with every entry the logger creates.
   final int id;
+
+  /// Cleans and copies what the entry records; see [PocketLogSanitizer].
   final PocketLogSanitizer sanitizer;
 
   /// The screen that was on top when the entry was created.
   final String? pageName;
+
+  /// The server the entry talked to, sanitised; `null` when not given.
   final String? baseUrl;
 
   /// The app frames that led to this entry, when the logger captures them.
@@ -135,6 +145,7 @@ sealed class NetworkLogEntry extends ChangeNotifier {
   /// The failure, already sanitised for display.
   String? get error => _error;
 
+  /// The kind of entry this is; hiding a key hides every entry with it.
   PocketLogKey get key;
 
   /// When the entry started: sent for a request, received for an event.
@@ -143,9 +154,13 @@ sealed class NetworkLogEntry extends ChangeNotifier {
   /// The one-line label the list shows.
   String get title;
 
+  /// Whether the entry is still waiting for an answer.
   bool get isPending => false;
+
+  /// Whether the entry failed.
   bool get hasError => _error != null;
 
+  /// Whether the entry matches the Network page's search text [query].
   bool matches(String query) =>
       title.toLowerCase().contains(query.toLowerCase());
 
@@ -159,6 +174,8 @@ sealed class NetworkLogEntry extends ChangeNotifier {
 
 /// An HTTP request and, once it arrives, its response or error.
 class HttpLogEntry extends NetworkLogEntry {
+  /// Logs a request about to be sent. [url], [requestHeaders] and [payload]
+  /// are sanitised and copied; [sentAt] defaults to now.
   HttpLogEntry({
     required super.id,
     required super.sanitizer,
@@ -177,15 +194,31 @@ class HttpLogEntry extends NetworkLogEntry {
         payload = sanitizer.snapshot(payload),
         sentAt = sentAt ?? DateTime.now();
 
+  /// The upper-case HTTP method, such as `GET`.
   final String method;
+
+  /// The full request URL, sanitised.
   final String url;
+
+  /// The request headers, sanitised; `null` when not logged.
   final Map<String, dynamic>? requestHeaders;
+
+  /// The request body, sanitised.
   final dynamic payload;
+
+  /// When the request was sent.
   final DateTime sentAt;
 
+  /// The response's status code; `null` until it arrives or when there is none.
   int? statusCode;
+
+  /// The response headers, sanitised.
   Map<String, dynamic>? responseHeaders;
+
+  /// The response body, sanitised.
   dynamic response;
+
+  /// When the response or error arrived; `null` while pending.
   DateTime? receivedAt;
 
   /// Sends the request again, through the same client, as a new entry.
@@ -216,6 +249,7 @@ class HttpLogEntry extends NetworkLogEntry {
   bool get hasError =>
       super.hasError || (statusCode != null && statusCode! >= 400);
 
+  /// How long the request took; `null` while pending.
   Duration? get duration => receivedAt?.difference(sentAt);
 
   /// Two GraphQL operations on one endpoint are different kinds, so hiding
@@ -328,6 +362,8 @@ ${error == null ? '' : '\nError:\n```\n$error\n```\n'}''';
 
 /// A request over a socket (an emit with an acknowledgement).
 class SocketRequestLogEntry extends NetworkLogEntry {
+  /// Logs a socket request about to be sent. [namespace], [event] and
+  /// [payload] are sanitised; [sentAt] defaults to now.
   SocketRequestLogEntry({
     required super.id,
     required super.sanitizer,
@@ -343,11 +379,22 @@ class SocketRequestLogEntry extends NetworkLogEntry {
         payload = sanitizer.snapshot(payload),
         sentAt = sentAt ?? DateTime.now();
 
+  /// The socket namespace, such as `/`.
   final String namespace;
+
+  /// The event name emitted.
   final String event;
+
+  /// What was sent with the event, sanitised.
   final dynamic payload;
+
+  /// When the request was sent.
   final DateTime sentAt;
+
+  /// The acknowledgement's data, sanitised.
   dynamic response;
+
+  /// When the acknowledgement or error arrived; `null` while pending.
   DateTime? receivedAt;
 
   @override
@@ -359,6 +406,7 @@ class SocketRequestLogEntry extends NetworkLogEntry {
   @override
   bool get isPending => receivedAt == null;
 
+  /// How long the acknowledgement took; `null` while pending.
   Duration? get duration => receivedAt?.difference(sentAt);
 
   @override
@@ -375,12 +423,14 @@ class SocketRequestLogEntry extends NetworkLogEntry {
         if (receivedAt != null) 'receivedAt': receivedAt!.toIso8601String(),
       };
 
+  /// Records the acknowledgement's [data].
   void complete(Object? data) {
     response = sanitizer.snapshot(data);
     receivedAt = DateTime.now();
     notifyListeners();
   }
 
+  /// Records a failure instead of an acknowledgement.
   void fail(Object error) {
     _setError(error);
     receivedAt = DateTime.now();
@@ -408,6 +458,8 @@ ${error == null ? '' : '\nError:\n```\n$error\n```\n'}''';
 /// Something that arrived without being asked for: a socket event, a push
 /// notification, a webhook.
 class EventLogEntry extends NetworkLogEntry {
+  /// Logs an event that arrived. [source], [event] and [data] are
+  /// sanitised; [receivedAt] defaults to now.
   EventLogEntry({
     required super.id,
     required super.sanitizer,
@@ -425,8 +477,14 @@ class EventLogEntry extends NetworkLogEntry {
 
   /// Where it came from, such as `socket`, `FCM` or `onMessageOpenedApp`.
   final String source;
+
+  /// The event's name.
   final String event;
+
+  /// What came with the event, sanitised.
   final dynamic data;
+
+  /// When the event arrived.
   final DateTime receivedAt;
 
   @override

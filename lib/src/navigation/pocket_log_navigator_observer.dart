@@ -14,6 +14,7 @@ typedef PocketLogRouteLabel = String? Function(Route<dynamic> route);
 /// MaterialApp(navigatorObservers: [PocketLog.instance.navigatorObserver])
 /// ```
 class PocketLogNavigatorObserver extends NavigatorObserver {
+  /// Creates an observer that names routes with [routeLabel] when given.
   PocketLogNavigatorObserver({this.routeLabel});
 
   /// Overrides how a route is named; by default its `settings.name`, or its
@@ -23,6 +24,7 @@ class PocketLogNavigatorObserver extends NavigatorObserver {
   /// The active routes, bottom first.
   final ObservableList<Route<dynamic>> routes = ObservableList();
 
+  /// The route on top, dialogs and sheets included; `null` while there is none.
   Route<dynamic>? get currentRoute =>
       routes.isEmpty ? null : routes[routes.length - 1];
 
@@ -34,6 +36,7 @@ class PocketLogNavigatorObserver extends NavigatorObserver {
     return currentRoute == null ? null : labelOf(currentRoute!);
   }
 
+  /// The name the debug tool shows for [route].
   String labelOf(Route<dynamic> route) =>
       routeLabel?.call(route) ??
       route.settings.name ??

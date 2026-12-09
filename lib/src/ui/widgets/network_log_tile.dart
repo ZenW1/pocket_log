@@ -11,6 +11,7 @@ import 'pocket_log_scope.dart';
 /// One entry of the network list: what was called, from which screen, and
 /// how it went.
 class NetworkLogTile extends StatelessWidget {
+  /// Creates a tile for [entry]; it updates as the entry changes.
   const NetworkLogTile({
     super.key,
     required this.entry,
@@ -18,10 +19,16 @@ class NetworkLogTile extends StatelessWidget {
     this.onLongPress,
   });
 
+  /// The entry shown.
   final NetworkLogEntry entry;
+
+  /// Runs when the tile is tapped.
   final VoidCallback? onTap;
+
+  /// Runs when the tile is long-pressed.
   final VoidCallback? onLongPress;
 
+  /// The icon for an entry of [type], as in [PocketLogKey.type].
   static IconData iconFor(String type) => switch (type) {
         'http' => Icons.http,
         'socket_request' => Icons.electrical_services,
