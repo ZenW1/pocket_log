@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pocket_log/pocket_log.dart';
 
-final dio = Dio(BaseOptions(baseUrl: 'https://jsonplaceholder.typicode.com'))
-  ..interceptors.add(PocketLogDioInterceptor());
+final dio = Dio(BaseOptions(baseUrl: 'https://jsonplaceholder.typicode.com'));
 
 void main() {
+  // Passing the dio turns on the Resend button in request details.
+  dio.interceptors.add(PocketLogDioInterceptor(dio: dio));
+
   // On in debug builds by default. Also turn it on in profile builds, so
   // testers can use it; release builds record nothing.
   PocketLog.instance.enabled = !kReleaseMode;
