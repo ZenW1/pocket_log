@@ -11,5 +11,16 @@ export 'src/core/json.dart' show prettyJson;
 export 'src/core/observable_list.dart'
     show ObservableList, ObservableListBuilder;
 export 'src/core/sanitizer.dart' show PocketLogSanitizer;
+export 'src/pocket_log_controller.dart' show PocketLog;
 export 'src/navigation/pocket_log_navigator_observer.dart'
     show PocketLogNavigatorObserver, PocketLogRouteLabel;
+export 'src/network/dio_interceptor.dart' show PocketLogDioInterceptor;
+export 'src/network/network_log_entry.dart'
+    show
+        PocketLogKey,
+        EventLogEntry,
+        HttpLogEntry,
+        NetworkLogEntry,
+        SocketRequestLogEntry;
+export 'src/network/pocket_log_network.dart' show PocketLogNetwork;
+export 'src/ui/pocket_log_item.dart' show PocketLogFeature, PocketLogItem;

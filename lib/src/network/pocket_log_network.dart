@@ -1,0 +1,172 @@
+import 'package:flutter/foundation.dart';
+
+import '../core/observable_list.dart';
+import '../core/sanitizer.dart';
+import 'network_log_entry.dart';
+
+/// Collects network traffic for the debug tool's Network page.
+///
+/// HTTP through Dio is logged by [PocketLogDioInterceptor]; for anything else
+/// (another HTTP client, a socket, push notifications) call [startHttp],
+/// [startSocketRequest] or [logEvent] yourself.
+class PocketLogNetwork {
+  PocketLogNetwork({
+    required PocketLogSanitizer Function() sanitizer,
+    String? Function()? currentPage,
+    this.maxEntries = 500,
+    this.captureCallSite = true,
+    this.callSiteSkipPatterns = const [],
+    VoidCallback? onError,
+  })  : _sanitizer = sanitizer,
+        _currentPage = currentPage ?? _noPage,
+        _onError = onError;
+
+  static String? _noPage() => null;
+
+  final PocketLogSanitizer Function() _sanitizer;
+  final String? Function() _currentPage;
+  final VoidCallback? _onError;
+
+  /// The most entries kept; the oldest are dropped first. `0` keeps all.
+  int maxEntries;
+
+  /// Whether to record the app frames that started each request.
+  bool captureCallSite;
+
+  /// Extra stack-frame substrings to leave out of a call site, such as your
+  /// own repository layer (`'_repository.dart'`).
+  List<String> callSiteSkipPatterns;
+
+  /// Every entry, oldest first.
+  final ObservableList<NetworkLogEntry> logs = ObservableList();
+
+  /// Kinds of entry the user chose to hide from the list.
+  final ObservableList<PocketLogKey> hiddenKeys = ObservableList();
+
+  int _nextId = 0;
+
+  T _add<T extends NetworkLogEntry>(T entry) {
+    if (_onError case final onError?) {
+      var reported = false;
+      void check() {
+        if (reported || !entry.hasError) return;
+        reported = true;
+        entry.removeListener(check);
+        onError();
+      }
+
+      entry.addListener(check);
+      check();
+    }
+    logs.add(entry);
+    logs.trimTo(maxEntries, newestFirst: false);
+    return entry;
+  }
+
+  /// Logs an HTTP request as sent. Call [HttpLogEntry.complete] or
+  /// [HttpLogEntry.fail] on the result when it finishes.
+  HttpLogEntry startHttp({
+    required String method,
+    required String url,
+    String? baseUrl,
+    Map<String, dynamic>? headers,
+    Object? payload,
+  }) {
+    return _add(
+      HttpLogEntry(
+        id: _nextId++,
+        sanitizer: _sanitizer(),
+        pageName: _currentPage(),
+        baseUrl: baseUrl,
+        callSite: _callSite(),
+        method: method.toUpperCase(),
+        url: url,
+        requestHeaders: headers,
+        payload: payload,
+      ),
+    );
+  }
+
+  /// Logs a socket emit that expects an answer.
+  SocketRequestLogEntry startSocketRequest({
+    required String event,
+    String namespace = '/',
+    String? baseUrl,
+    Object? payload,
+  }) {
+    return _add(
+      SocketRequestLogEntry(
+        id: _nextId++,
+        sanitizer: _sanitizer(),
+        pageName: _currentPage(),
+        baseUrl: baseUrl,
+        callSite: _callSite(),
+        namespace: namespace,
+        event: event,
+        payload: payload,
+      ),
+    );
+  }
+
+  /// Logs something that arrived on its own: a socket event, a push
+  /// notification, a deep link.
+  EventLogEntry logEvent({
+    required String source,
+    required String event,
+    Object? data,
+    String? baseUrl,
+  }) {
+    return _add(
+      EventLogEntry(
+        id: _nextId++,
+        sanitizer: _sanitizer(),
+        pageName: _currentPage(),
+        baseUrl: baseUrl,
+        source: source,
+        event: event,
+        data: data,
+      ),
+    );
+  }
+
+  void hide(PocketLogKey key) {
+    if (!hiddenKeys.contains(key)) hiddenKeys.add(key);
+  }
+
+  void unhide(PocketLogKey key) => hiddenKeys.remove(key);
+
+  /// Entries whose kind is not hidden, oldest first.
+  List<NetworkLogEntry> get visibleLogs {
+    final hidden = hiddenKeys.items.toSet();
+    return [
+      for (final log in logs.items)
+        if (!hidden.contains(log.key)) log,
+    ];
+  }
+
+  void clear() => logs.clear();
+
+  static const _ownFrames = [
+    'package:pocket_log/',
+    'package:dio/',
+    'dart:async',
+    'dart:core',
+    'package:flutter/',
+  ];
+
+  String? _callSite() {
+    if (!captureCallSite) return null;
+    final frames = StackTrace.current.toString().split('\n');
+    final kept = <String>[];
+    for (final frame in frames) {
+      if (frame.trim().isEmpty || frame.contains('<asynchronous suspension>')) {
+        continue;
+      }
+      if (_ownFrames.any(frame.contains)) continue;
+      if (callSiteSkipPatterns.any(frame.contains)) continue;
+      kept.add(frame);
+      if (kept.length >= 12) break;
+    }
+    return kept.isEmpty ? null : _sanitizer().text(kept.join('\n'));
+  }
+}

@@ -1,0 +1,139 @@
+// Kept on flutter/material (not material_ui) so the package supports
+// Flutter releases before 3.47.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+
+import 'console/pocket_log_console.dart';
+import 'core/sanitizer.dart';
+import 'navigation/pocket_log_navigator_observer.dart';
+import 'network/dio_interceptor.dart';
+import 'network/pocket_log_network.dart';
+import 'ui/pocket_log_item.dart';
+
+/// A page the panel was asked to show, by feature or by builder.
+@immutable
+class PocketLogPageRequest {
+  const PocketLogPageRequest._({this.feature, this.builder});
+
+  final PocketLogFeature? feature;
+  final WidgetBuilder? builder;
+}
+
+/// The debug tool's state: what it has logged, and whether its button and
+/// panel are showing.
+///
+/// Nothing here needs a [BuildContext]. Log, open the panel or navigate the
+/// app from a service, an interceptor or a GetX controller alike. Most apps
+/// use the shared [instance]; every part of the package falls back to it.
+class PocketLog {
+  PocketLog({
+    this.sanitizer = const PocketLogSanitizer(),
+    PocketLogRouteLabel? routeLabel,
+    int maxNetworkEntries = 500,
+    int maxConsoleEntries = 1000,
+  }) {
+    navigatorObserver = PocketLogNavigatorObserver(routeLabel: routeLabel);
+    network = PocketLogNetwork(
+      sanitizer: () => sanitizer,
+      currentPage: () => navigatorObserver.currentPageLabel,
+      maxEntries: maxNetworkEntries,
+      onError: () => unseenErrorCount.value++,
+    );
+    console = PocketLogConsole(
+      sanitizer: () => sanitizer,
+      maxEntries: maxConsoleEntries,
+    );
+  }
+
+  /// The shared tool. Replace it before `runApp` to configure it up front.
+  static PocketLog instance = PocketLog();
+
+  /// How logged values are copied and redacted. Applies to entries logged
+  /// after the change.
+  PocketLogSanitizer sanitizer;
+
+  /// Add to your app's `navigatorObservers` (or `GetMaterialApp`'s, or
+  /// `GoRouter(observers: ...)`).
+  late final PocketLogNavigatorObserver navigatorObserver;
+
+  late final PocketLogNetwork network;
+
+  late final PocketLogConsole console;
+
+  /// Whether the panel is open.
+  final ValueNotifier<bool> isOpen = ValueNotifier(false);
+
+  /// Whether the floating button is showing. Listen to it to remember the
+  /// user's choice between launches.
+  final ValueNotifier<bool> isButtonVisible = ValueNotifier(true);
+
+  /// Requests that failed since the panel was last opened; the button's
+  /// badge shows it.
+  final ValueNotifier<int> unseenErrorCount = ValueNotifier(0);
+
+  /// The navigator inside the panel. Owned by the overlay that draws it.
+  final GlobalKey<NavigatorState> panelNavigatorKey = GlobalKey(
+    debugLabel: 'pocket_log panel',
+  );
+
+  /// The page waiting to be shown, consumed by the overlay.
+  final ValueNotifier<PocketLogPageRequest?> pageRequest = ValueNotifier(null);
+
+  /// The mounted overlay drawing this tool. Overlays claim it in turn, so two
+  /// mounted for one tool never draw two buttons. Managed by the overlay.
+  final ValueNotifier<Object?> overlayOwner = ValueNotifier(null);
+
+  /// The app's navigator, as seen by [navigatorObserver]. Use it from a
+  /// [PocketLogItem] to navigate the app without its context:
+  ///
+  /// ```dart
+  /// onTap: (_) => PocketLog.instance.appNavigator?.pushNamed('/settings'),
+  /// ```
+  ///
+  /// `null` until the observer is registered and the app has built.
+  NavigatorState? get appNavigator => navigatorObserver.navigator;
+
+  /// A context under the app's navigator, for APIs that insist on one
+  /// (`showDialog`, `ScaffoldMessenger.of`). `null` like [appNavigator].
+  BuildContext? get appContext => appNavigator?.context;
+
+  /// A new interceptor that logs into [network].
+  PocketLogDioInterceptor dioInterceptor() =>
+      PocketLogDioInterceptor(logger: network);
+
+  /// Opens the panel, on its home page or straight on [feature] or [page].
+  /// Brings the button back if it was hidden.
+  void open({PocketLogFeature? feature, WidgetBuilder? page}) {
+    assert(
+      feature == null || page == null,
+      'Pass a feature or a page, not both',
+    );
+    if (feature != null || page != null) {
+      pageRequest.value =
+          PocketLogPageRequest._(feature: feature, builder: page);
+    }
+    unseenErrorCount.value = 0;
+    isButtonVisible.value = true;
+    isOpen.value = true;
+  }
+
+  void close() => isOpen.value = false;
+
+  void toggle() => isOpen.value ? close() : open();
+
+  void showButton() => isButtonVisible.value = true;
+
+  /// Hides the button and closes the panel. Bring it back with [showButton]
+  /// or [open], for example from a [PocketLogTrigger] or a keyboard shortcut.
+  void hideButton() {
+    isOpen.value = false;
+    isButtonVisible.value = false;
+  }
+
+  /// Clears the network log and console, as on sign-out.
+  void clearLogs() {
+    network.clear();
+    console.clear();
+    unseenErrorCount.value = 0;
+  }
+}

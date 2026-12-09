@@ -1,0 +1,331 @@
+import 'package:flutter/foundation.dart';
+
+import '../core/json.dart';
+import '../core/sanitizer.dart';
+
+/// Identifies a *kind* of log entry, not a single one: two requests to the
+/// same endpoint share a key, so hiding one hides them all.
+@immutable
+class PocketLogKey {
+  const PocketLogKey(this.type, this.host, this.name);
+
+  /// `http`, `socket_request` or `event`.
+  final String type;
+  final String? host;
+  final String name;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PocketLogKey &&
+      other.type == type &&
+      other.host == host &&
+      other.name == name;
+
+  @override
+  int get hashCode => Object.hash(type, host, name);
+
+  @override
+  String toString() => '$type ${host ?? ''} $name';
+}
+
+/// One row of the network log. Entries are [ChangeNotifier]s: an HTTP request
+/// is logged when it is sent and updated in place when its answer arrives.
+sealed class NetworkLogEntry extends ChangeNotifier {
+  NetworkLogEntry({
+    required this.id,
+    required this.sanitizer,
+    this.pageName,
+    String? baseUrl,
+    this.callSite,
+  }) : baseUrl = baseUrl == null ? null : sanitizer.uri(baseUrl);
+
+  /// Increases with every entry the logger creates.
+  final int id;
+  final PocketLogSanitizer sanitizer;
+
+  /// The screen that was on top when the entry was created.
+  final String? pageName;
+  final String? baseUrl;
+
+  /// The app frames that led to this entry, when the logger captures them.
+  final String? callSite;
+
+  String? _error;
+
+  /// The failure, already sanitised for display.
+  String? get error => _error;
+
+  PocketLogKey get key;
+
+  /// When the entry started: sent for a request, received for an event.
+  DateTime get timestamp;
+
+  /// The one-line label the list shows.
+  String get title;
+
+  bool get isPending => false;
+  bool get hasError => _error != null;
+
+  bool matches(String query) =>
+      title.toLowerCase().contains(query.toLowerCase());
+
+  /// A Markdown summary, for pasting into an issue or a chat.
+  String toMarkdown();
+
+  void _setError(Object error) {
+    _error = sanitizer.text(error.toString());
+  }
+}
+
+/// An HTTP request and, once it arrives, its response or error.
+class HttpLogEntry extends NetworkLogEntry {
+  HttpLogEntry({
+    required super.id,
+    required super.sanitizer,
+    super.pageName,
+    super.baseUrl,
+    super.callSite,
+    required this.method,
+    required String url,
+    Map<String, dynamic>? requestHeaders,
+    Object? payload,
+    DateTime? sentAt,
+  })  : url = sanitizer.uri(url),
+        requestHeaders = requestHeaders == null
+            ? null
+            : sanitizer.snapshot(requestHeaders) as Map<String, dynamic>,
+        payload = sanitizer.snapshot(payload),
+        sentAt = sentAt ?? DateTime.now();
+
+  final String method;
+  final String url;
+  final Map<String, dynamic>? requestHeaders;
+  final dynamic payload;
+  final DateTime sentAt;
+
+  int? statusCode;
+  Map<String, dynamic>? responseHeaders;
+  dynamic response;
+  DateTime? receivedAt;
+
+  @override
+  DateTime get timestamp => sentAt;
+
+  @override
+  String get title => '[$method] $url';
+
+  @override
+  bool get isPending => receivedAt == null;
+
+  @override
+  bool get hasError =>
+      super.hasError || (statusCode != null && statusCode! >= 400);
+
+  Duration? get duration => receivedAt?.difference(sentAt);
+
+  @override
+  PocketLogKey get key =>
+      PocketLogKey('http', baseUrl, Uri.tryParse(url)?.path ?? url);
+
+  /// Records a response.
+  void complete({
+    int? statusCode,
+    Map<String, dynamic>? headers,
+    Object? data,
+  }) {
+    this.statusCode = statusCode;
+    responseHeaders = headers == null
+        ? null
+        : sanitizer.snapshot(headers) as Map<String, dynamic>;
+    response = sanitizer.snapshot(data);
+    receivedAt = DateTime.now();
+    notifyListeners();
+  }
+
+  /// Records a failure, with whatever response came with it.
+  void fail(
+    Object error, {
+    int? statusCode,
+    Map<String, dynamic>? headers,
+    Object? data,
+  }) {
+    _setError(error);
+    if (statusCode != null) this.statusCode = statusCode;
+    if (headers != null) {
+      responseHeaders = sanitizer.snapshot(headers) as Map<String, dynamic>;
+    }
+    if (data != null) response = sanitizer.snapshot(data);
+    receivedAt = DateTime.now();
+    notifyListeners();
+  }
+
+  @override
+  bool matches(String query) {
+    final q = query.toLowerCase();
+    return url.toLowerCase().contains(q) ||
+        method.toLowerCase() == q ||
+        statusCode?.toString() == q;
+  }
+
+  /// A cURL command that repeats the request, as far as the log can tell.
+  String toCurl() {
+    final buffer = StringBuffer("curl -X $method '${_shellQuote(url)}'");
+    requestHeaders?.forEach((key, value) {
+      buffer.write(" \\\n  -H '${_shellQuote('$key: $value')}'");
+    });
+    if (payload != null) {
+      final body = payload is String ? payload as String : prettyJson(payload);
+      buffer.write(" \\\n  --data '${_shellQuote(body)}'");
+    }
+    return buffer.toString();
+  }
+
+  static String _shellQuote(String value) => value.replaceAll("'", r"'\''");
+
+  @override
+  String toMarkdown() => '''
+HTTP **[$method]** `$url`${statusCode == null ? '' : ' → $statusCode'}
+
+Request Headers:
+```json
+${prettyJson(requestHeaders)}
+```
+
+Request Body:
+```json
+${prettyJson(payload)}
+```
+
+Response Headers:
+```json
+${prettyJson(responseHeaders)}
+```
+
+Response Data:
+```json
+${prettyJson(response)}
+```
+${error == null ? '' : '\nError:\n```\n$error\n```\n'}''';
+}
+
+/// A request over a socket (an emit with an acknowledgement).
+class SocketRequestLogEntry extends NetworkLogEntry {
+  SocketRequestLogEntry({
+    required super.id,
+    required super.sanitizer,
+    super.pageName,
+    super.baseUrl,
+    super.callSite,
+    required String namespace,
+    required String event,
+    Object? payload,
+    DateTime? sentAt,
+  })  : namespace = sanitizer.text(namespace),
+        event = sanitizer.text(event),
+        payload = sanitizer.snapshot(payload),
+        sentAt = sentAt ?? DateTime.now();
+
+  final String namespace;
+  final String event;
+  final dynamic payload;
+  final DateTime sentAt;
+  dynamic response;
+  DateTime? receivedAt;
+
+  @override
+  DateTime get timestamp => sentAt;
+
+  @override
+  String get title => event;
+
+  @override
+  bool get isPending => receivedAt == null;
+
+  Duration? get duration => receivedAt?.difference(sentAt);
+
+  @override
+  PocketLogKey get key => PocketLogKey('socket_request', baseUrl, event);
+
+  void complete(Object? data) {
+    response = sanitizer.snapshot(data);
+    receivedAt = DateTime.now();
+    notifyListeners();
+  }
+
+  void fail(Object error) {
+    _setError(error);
+    receivedAt = DateTime.now();
+    notifyListeners();
+  }
+
+  @override
+  String toMarkdown() => '''
+Socket `${baseUrl ?? ''}` $namespace
+
+Event: **$event**
+
+Request Body:
+```json
+${prettyJson(payload)}
+```
+
+Response Data:
+```json
+${prettyJson(response)}
+```
+${error == null ? '' : '\nError:\n```\n$error\n```\n'}''';
+}
+
+/// Something that arrived without being asked for: a socket event, a push
+/// notification, a webhook.
+class EventLogEntry extends NetworkLogEntry {
+  EventLogEntry({
+    required super.id,
+    required super.sanitizer,
+    super.pageName,
+    super.baseUrl,
+    super.callSite,
+    required String source,
+    required String event,
+    Object? data,
+    DateTime? receivedAt,
+  })  : source = sanitizer.text(source),
+        event = sanitizer.text(event),
+        data = sanitizer.snapshot(data),
+        receivedAt = receivedAt ?? DateTime.now();
+
+  /// Where it came from, such as `socket`, `FCM` or `onMessageOpenedApp`.
+  final String source;
+  final String event;
+  final dynamic data;
+  final DateTime receivedAt;
+
+  @override
+  DateTime get timestamp => receivedAt;
+
+  @override
+  String get title => event;
+
+  @override
+  PocketLogKey get key => PocketLogKey('event', baseUrl ?? source, event);
+
+  @override
+  bool matches(String query) {
+    final q = query.toLowerCase();
+    return event.toLowerCase().contains(q) ||
+        source.toLowerCase().contains(q) ||
+        prettyJson(data).toLowerCase().contains(q);
+  }
+
+  @override
+  String toMarkdown() => '''
+Event **$event** from `$source`${baseUrl == null ? '' : ' ($baseUrl)'}
+
+Received at: ${receivedAt.toIso8601String()}
+
+Data:
+```json
+${prettyJson(data)}
+```
+''';
+}
