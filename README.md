@@ -7,12 +7,13 @@ opens a panel with:
 - **Network**: every Dio or `http` request with headers, bodies, status,
   timing and the screen that made it. Filter by errors, method or host, search,
   resend a request, copy as Markdown or cURL, export the session as a HAR file
-  for Chrome DevTools. Socket calls, push notifications and other events can be
-  logged too.
+  for Chrome DevTools. GraphQL requests show their operation name. WebSocket
+  traffic, push notifications and other events can be logged too.
 - **Simulate**: go offline, slow every request down, or make one endpoint
   answer 500, without touching the server.
-- **Console**: `debugPrint` output and uncaught errors, searchable, for builds
-  with no IDE attached.
+- **Console**: `debugPrint` output, uncaught errors and your own logger's
+  lines, with levels, a level filter and search, for builds with no IDE
+  attached.
 - **Routes**: the live navigation stack, pages and dialogs.
 - **App Info**: whatever you pass it (version, flavor, user, base URL) plus
   screen metrics.
@@ -228,6 +229,43 @@ final client = PocketLogHttpClient(inner: myClient);  // or your own
 Plain requests can be resent; multipart and streamed bodies can't be read
 twice, so they show no Resend button.
 
+### GraphQL
+
+Requests that carry a GraphQL query show the operation instead of
+`POST /graphql`: `GraphQL query GetUser`, `mutation Login`, `query First +2`
+for a batch. It is read from `operationName`, or from the query text, in the
+body or in a GET URL. Search finds it, and hiding `GetUser` keeps `Login`
+showing. No setup needed; `entry.graphQL` has the details.
+
+### WebSockets and other streams
+
+Wrap any `Stream` and `StreamSink` to log each message as an event, with
+everything passed through unchanged:
+
+```dart
+// web_socket_channel
+final channel = WebSocketChannel.connect(uri);
+final network = PocketLog.instance.network;
+final messages = network.logIncoming(channel.stream,
+    source: 'chat', baseUrl: '$uri',
+    describe: (m) => (jsonDecode(m as String) as Map)['type'] as String);
+final send = network.logOutgoing(channel.sink, source: 'chat');
+```
+
+Errors and the end of the stream are logged too. For `socket_io_client`, use
+its own hooks:
+
+```dart
+final network = PocketLog.instance.network;
+socket.onAny((event, data) =>
+    network.logEvent(source: 'socket.io', event: event, data: data));
+
+final call = network.startSocketRequest(event: 'join', payload: {'room': 4});
+socket.emitWithAck('join', {'room': 4}, ack: call.complete);
+```
+
+### Anything else
+
 Anything else goes through `PocketLog.instance.network`:
 
 ```dart
@@ -265,8 +303,12 @@ interceptor and `PocketLogHttpClient`:
   add a delay, answer with a status code such as 401 or 503 without reaching
   the server, or fail as offline.
 
-Simulated requests are marked in the log. Set rules from code too, for
-example in an integration test:
+A rule can also answer with a body you type (JSON, or plain text), to fake
+an empty cart or a validation error. Without a status code it answers 200.
+
+While anything is switched on, the floating button shows a small purple mark,
+so a forgotten rule doesn't go unnoticed. Simulated requests are marked in
+the log. Set rules from code too, for example in an integration test:
 
 ```dart
 PocketLog.instance.network.simulator.rules.add(
@@ -314,12 +356,34 @@ await PocketLog.instance.persistTo(
 The previous session's requests and console lines are loaded first and marked
 "From the previous session". Changes are written a second later, but straight
 away after a failed request or an error line, and when the app goes to the
-background. It keeps the newest 200 requests and 500 lines (`keepNetwork`,
-`keepConsole`).
+background.
 
-`PocketLogFileStore` needs `dart:io`, so it lives in its own import and the main
-library stays web-safe. On the web, or to use your own storage, implement
-`PocketLogStore` (two methods, `read` and `write`).
+Saving stays cheap however long the log grows: each finished entry is encoded
+once, and a save joins the pieces. Limits, all optional:
+
+| Option | Default | |
+|-|-|-|
+| `keepNetwork` | 200 | newest requests kept |
+| `keepConsole` | 500 | newest console lines kept |
+| `maxBytes` | 1 MB | about the most one save writes; oldest dropped first |
+| `keepBodyChars` | 8000 | longer text is cut in the save (not in memory), marked `…[truncated N chars]` |
+| `keepSimulation` | false | also keep the Simulate rules (never Offline or the global delay) |
+
+On the web, save to the browser instead:
+
+```dart
+import 'package:pocket_log/pocket_log_web.dart';
+
+await PocketLog.instance.persistTo(PocketLogWebStore());
+```
+
+It uses `localStorage` (about 5 MB per site, so keep `maxBytes` near the
+default). Full or blocked storage is reported once and skipped. Off the web
+`PocketLogWebStore` keeps nothing, so shared code still compiles.
+
+`PocketLogFileStore` needs `dart:io` and `PocketLogWebStore` needs the browser,
+so each lives in its own import and the main library works everywhere. For
+your own storage, implement `PocketLogStore` (two methods, `read` and `write`).
 
 ## Console
 
@@ -331,10 +395,63 @@ PocketLog.instance.console
   ..captureDebugPrint()   // mirrors debugPrint; output still reaches the IDE
   ..captureErrors();      // FlutterError.onError + PlatformDispatcher.onError
 
-PocketLog.instance.console.log('Cart restored', isError: false);
+final console = PocketLog.instance.console;
+console.log('Cart restored');                                  // info
+console.log('Retrying', level: PocketLogLevel.warning, tag: 'sync');
+console.log('Payment failed', level: PocketLogLevel.error,
+    error: e, stackTrace: stack);
 ```
 
-`console.restore()` puts the original handlers back.
+Lines have a level (`debug`, `info`, `warning`, `error`) and an optional tag.
+The Console page colours them and filters by minimum level. `debugPrint`
+lines are `debug`, captured errors are `error`, and `isError: true` still
+means `error`. `console.restore()` puts the original handlers back.
+
+### From `logging` or `logger`
+
+PocketLog doesn't depend on either; connect the one you use in a few lines.
+
+```dart
+// package:logging
+Logger.root.level = Level.ALL;
+Logger.root.onRecord.listen((r) => PocketLog.instance.console.log(
+      r.message,
+      tag: r.loggerName,
+      error: r.error,
+      stackTrace: r.stackTrace,
+      level: switch (r.level.value) {
+        >= 1000 => PocketLogLevel.error,   // SEVERE, SHOUT
+        >= 900 => PocketLogLevel.warning,  // WARNING
+        >= 800 => PocketLogLevel.info,     // INFO
+        _ => PocketLogLevel.debug,         // CONFIG, FINE…
+      },
+    ));
+```
+
+```dart
+// package:logger: add as one more output
+class PocketLogOutput extends LogOutput {
+  @override
+  void output(OutputEvent event) {
+    final origin = event.origin;
+    PocketLog.instance.console.log(
+      origin.message,
+      error: origin.error,
+      stackTrace: origin.stackTrace,
+      level: switch (event.level.value) {
+        >= 5000 => PocketLogLevel.error,   // error, fatal
+        >= 4000 => PocketLogLevel.warning,
+        >= 3000 => PocketLogLevel.info,
+        _ => PocketLogLevel.debug,         // debug, trace
+      },
+    );
+  }
+}
+
+final logger = Logger(output: MultiOutput([ConsoleOutput(), PocketLogOutput()]));
+```
+
+Both recipes are covered by the package's tests.
 
 ## Redaction
 
@@ -358,6 +475,26 @@ const PocketLogSanitizer(
 
 Redaction or not, every value is stored as a detached copy, so a model mutated
 after a request never changes what the log shows.
+
+## Translations
+
+Every piece of panel text comes from `PocketLogStrings`, in English by
+default. Override what you need:
+
+```dart
+PocketLogOverlay(
+  strings: PocketLogStrings(
+    network: 'Réseau',
+    search: 'Rechercher',
+    entryCount: (n) => n == 1 ? '1 requête' : '$n requêtes',
+  ),
+  child: child!,
+)
+```
+
+Text with a number or a name is a function, so the value can go where the
+language needs it. HTTP methods, status codes and format names (cURL, HAR,
+JSON) are not translated.
 
 ## Showing and hiding
 
@@ -404,6 +541,12 @@ closes it, instead of popping the app's route underneath.
 Android, iOS, web, macOS, Windows and Linux. CI runs the tests on the newest
 stable Flutter and on 3.27, the oldest supported release, and runs them in
 Chrome as well.
+
+| Import | What | Platforms |
+|-|-|-|
+| `package:pocket_log/pocket_log.dart` | everything else | all |
+| `package:pocket_log/pocket_log_io.dart` | `PocketLogFileStore` | all but the web |
+| `package:pocket_log/pocket_log_web.dart` | `PocketLogWebStore` | the web (a no-op elsewhere) |
 
 ## Contributing
 

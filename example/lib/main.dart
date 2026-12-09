@@ -124,6 +124,39 @@ class HomePage extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           OutlinedButton(
+            // GraphQL requests show their operation name in the Network list.
+            onPressed: () async {
+              try {
+                await dio.post<dynamic>(
+                  'https://countries.trevorblades.com/graphql',
+                  data: {
+                    'operationName': 'GetCountry',
+                    'query':
+                        'query GetCountry { country(code: "KH") { name } }',
+                  },
+                );
+              } on DioException catch (error) {
+                debugPrint('GraphQL failed: ${error.type.name}');
+              }
+            },
+            child: const Text('GraphQL query'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            // Lines have levels; the Console page filters by them.
+            onPressed: () {
+              final console = PocketLog.instance.console;
+              console
+                ..log('Cart restored', tag: 'cart')
+                ..log('Token expires in 1 min',
+                    level: PocketLogLevel.warning, tag: 'auth')
+                ..log('Payment failed',
+                    level: PocketLogLevel.error, tag: 'checkout');
+            },
+            child: const Text('Log at each level'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 settings: const RouteSettings(name: '/details'),

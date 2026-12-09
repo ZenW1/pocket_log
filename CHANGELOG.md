@@ -23,6 +23,27 @@
   `PocketLogFileStore` in `package:pocket_log/pocket_log_io.dart`.
 - Entries and console lines convert to and from JSON (`toJson`, `fromJson`).
 - `PocketLogFeature.simulate` added to the built-in tiles.
+- Saving is incremental and bounded: each finished entry is encoded once;
+  `persistTo` gains `maxBytes` (1 MB), `keepBodyChars` (8000) and
+  `keepSimulation` (off). Restored entries get new, unique numbers.
+- `PocketLogWebStore` (`package:pocket_log/pocket_log_web.dart`) saves the log
+  in the browser's `localStorage`.
+- Console levels: `PocketLogLevel` (debug, info, warning, error), and
+  `console.log(level:, tag:, error:, stackTrace:)`. `isError: true` still
+  works and means `error`. The Console page filters by minimum level and
+  colours lines. **Behaviour change:** captured `debugPrint` lines are
+  `debug`. README recipes connect `package:logging` and `package:logger`.
+- GraphQL requests show their operation (`query GetUser`) in the list,
+  search, Markdown and hiding; `HttpLogEntry.graphQL`.
+- `network.logIncoming` / `logOutgoing` log any `Stream` or `StreamSink`
+  (a WebSocket channel), passing everything through.
+- Simulate: rules can answer with a custom body from the editor (JSON or
+  text), `PocketLogSimulationRule` has `toJson`/`fromJson` and a full
+  `copyWith`, and the floating button shows a mark while any simulation is on.
+- `PocketLogStrings` makes every piece of panel text translatable, through
+  `PocketLogOverlay(strings:)`. `PocketLogOverlay.title` is now optional and
+  falls back to `strings.title`.
+- Every public API has a doc comment (`public_member_api_docs` is on).
 - CI on stable and Flutter 3.27; tests also run in Chrome. The example builds
   for web and macOS.
 
