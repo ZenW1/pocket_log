@@ -54,6 +54,8 @@ class NetworkLogTile extends StatelessWidget {
         );
 
     final rows = <TextSpan>[
+      if (entry is HttpLogEntry && entry.graphQL != null)
+        field('GraphQL: ', entry.graphQL!.label, Colors.purple),
       switch (entry) {
         HttpLogEntry() => field('[${entry.method}] ', entry.url, Colors.blue),
         SocketRequestLogEntry() => field('Event: ', entry.event, Colors.blue),

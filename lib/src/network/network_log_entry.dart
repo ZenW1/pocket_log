@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/json.dart';
 import '../core/sanitizer.dart';
+import 'graphql.dart';
 
 /// Identifies a *kind* of log entry, not a single one: two requests to the
 /// same endpoint share a key, so hiding one hides them all.
@@ -199,8 +200,14 @@ class HttpLogEntry extends NetworkLogEntry {
   @override
   DateTime get timestamp => sentAt;
 
+  /// The GraphQL operation this request carries, or `null` when it isn't
+  /// GraphQL. Worked out once, from the body or the URL.
+  late final PocketLogGraphQLOperation? graphQL =
+      PocketLogGraphQLOperation.detect(payload, url);
+
   @override
-  String get title => '[$method] $url';
+  String get title =>
+      graphQL == null ? '[$method] $url' : 'GraphQL ${graphQL!.label}';
 
   @override
   bool get isPending => receivedAt == null;
@@ -211,9 +218,16 @@ class HttpLogEntry extends NetworkLogEntry {
 
   Duration? get duration => receivedAt?.difference(sentAt);
 
+  /// Two GraphQL operations on one endpoint are different kinds, so hiding
+  /// `GetUser` keeps `Login` showing.
   @override
-  PocketLogKey get key =>
-      PocketLogKey('http', baseUrl, Uri.tryParse(url)?.path ?? url);
+  PocketLogKey get key => PocketLogKey(
+        'http',
+        baseUrl,
+        graphQL == null
+            ? Uri.tryParse(url)?.path ?? url
+            : 'GraphQL ${graphQL!.type} ${graphQL!.name ?? '(anonymous)'}',
+      );
 
   /// Records a response.
   void complete({
@@ -251,6 +265,7 @@ class HttpLogEntry extends NetworkLogEntry {
   bool matches(String query) {
     final q = query.toLowerCase();
     return url.toLowerCase().contains(q) ||
+        (graphQL?.label.toLowerCase().contains(q) ?? false) ||
         method.toLowerCase() == q ||
         statusCode?.toString() == q;
   }
@@ -287,7 +302,7 @@ class HttpLogEntry extends NetworkLogEntry {
 
   @override
   String toMarkdown() => '''
-HTTP **[$method]** `$url`${statusCode == null ? '' : ' → $statusCode'}
+HTTP **[$method]** `$url`${statusCode == null ? '' : ' → $statusCode'}${graphQL == null ? '' : '\n\nGraphQL: **${graphQL!.label}**'}
 
 Request Headers:
 ```json
