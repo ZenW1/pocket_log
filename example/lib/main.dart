@@ -8,8 +8,9 @@ final dio = Dio(BaseOptions(baseUrl: 'https://jsonplaceholder.typicode.com'))
   ..interceptors.add(PocketLogDioInterceptor());
 
 void main() {
-  // Optional: redact tokens and passwords, e.g. in builds testers hold.
-  PocketLog.instance.sanitizer = const PocketLogSanitizer(redact: !kDebugMode);
+  // On in debug builds by default. Also turn it on in profile builds, so
+  // testers can use it; release builds record nothing.
+  PocketLog.instance.enabled = !kReleaseMode;
 
   // Optional: mirror debugPrint and uncaught errors into the Console page.
   PocketLog.instance.console
@@ -29,8 +30,6 @@ class ExampleApp extends StatelessWidget {
       theme: ThemeData(colorSchemeSeed: Colors.indigo),
       navigatorObservers: [PocketLog.instance.navigatorObserver],
       builder: (context, child) => PocketLogOverlay(
-        // Show it in debug and profile builds; drop it from release.
-        enabled: !kReleaseMode,
         style: const PocketLogStyle(
           // A side panel on tablets and desktop, a bottom sheet on phones.
           presentation: PocketLogPresentation.adaptive,

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 // Kept on flutter/material (not material_ui) so the package supports
 // Flutter releases before 3.47.
 // ignore: deprecated_member_use
@@ -22,27 +23,51 @@ class PocketLogPageRequest {
 /// The debug tool's state: what it has logged, and whether its button and
 /// panel are showing.
 ///
+/// [enabled] is the one switch for the whole tool. Off (the default outside
+/// debug builds) nothing is recorded, the interceptors pass requests straight
+/// through, and the overlay draws nothing. Turn it on for an internal or QA
+/// release build:
+///
+/// ```dart
+/// PocketLog.instance.enabled = const bool.fromEnvironment('QA');
+/// ```
+///
 /// Nothing here needs a [BuildContext]. Log, open the panel or navigate the
 /// app from a service, an interceptor or a GetX controller alike. Most apps
 /// use the shared [instance]; every part of the package falls back to it.
 class PocketLog {
   PocketLog({
     this.sanitizer = const PocketLogSanitizer(),
+    bool enabled = kDebugMode,
     PocketLogRouteLabel? routeLabel,
     int maxNetworkEntries = 500,
     int maxConsoleEntries = 1000,
-  }) {
+  }) : isEnabled = ValueNotifier(enabled) {
     navigatorObserver = PocketLogNavigatorObserver(routeLabel: routeLabel);
     network = PocketLogNetwork(
       sanitizer: () => sanitizer,
       currentPage: () => navigatorObserver.currentPageLabel,
       maxEntries: maxNetworkEntries,
       onError: () => unseenErrorCount.value++,
+      isEnabled: () => isEnabled.value,
     );
     console = PocketLogConsole(
       sanitizer: () => sanitizer,
       maxEntries: maxConsoleEntries,
+      isEnabled: () => isEnabled.value,
     );
+  }
+
+  /// Whether the tool records anything and shows. Listen to it to react to
+  /// a change at runtime.
+  final ValueNotifier<bool> isEnabled;
+
+  bool get enabled => isEnabled.value;
+
+  /// Turning it off closes the panel; what was logged is kept.
+  set enabled(bool value) {
+    if (!value) isOpen.value = false;
+    isEnabled.value = value;
   }
 
   /// The shared tool. Replace it before `runApp` to configure it up front.
@@ -104,6 +129,7 @@ class PocketLog {
   /// Opens the panel, on its home page or straight on [feature] or [page].
   /// Brings the button back if it was hidden.
   void open({PocketLogFeature? feature, WidgetBuilder? page}) {
+    if (!enabled) return;
     assert(
       feature == null || page == null,
       'Pass a feature or a page, not both',

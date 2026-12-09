@@ -1,3 +1,15 @@
+## Unreleased
+
+- **Behaviour change:** `PocketLog.enabled` (default `kDebugMode`) switches
+  the whole tool. While off, nothing is recorded, the Dio interceptor passes
+  requests through untouched, and the overlay hides. `PocketLogOverlay.enabled`
+  is now optional and follows it when omitted.
+- **Behaviour change:** `PocketLogSanitizer.redact` defaults to on outside
+  debug builds.
+- Large values are capped before they are stored: `maxTextLength`, `maxItems`
+  and `maxNodes` on `PocketLogSanitizer`, so a huge response can't stall a
+  frame.
+
 ## 0.1.0
 
 First release of PocketLog.

@@ -1,29 +1,40 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 /// Makes detached, display-only copies of what the debug tool logs, and
 /// optionally redacts secrets from them.
 ///
 /// Every value the tool stores goes through [snapshot], so a later mutation of
-/// the original map or list never changes what the log shows. With [redact]
-/// off (the default) nothing else changes. Turn it on for builds that testers
-/// or QA hold, so a screenshot of the network log never leaks a token:
+/// the original map or list never changes what the log shows.
+///
+/// [redact] is on by default outside debug builds, so the build a tester or
+/// QA holds never shows a token in a screenshot. Set it either way:
 ///
 /// ```dart
 /// PocketLog.instance.sanitizer = const PocketLogSanitizer(redact: true);
 /// ```
 ///
+/// Copies are also capped ([maxTextLength], [maxItems], [maxNodes]), so a
+/// multi-megabyte response costs a bounded amount of work on the UI thread
+/// and of memory.
+///
 /// Subclass it to add your own rules; override [isSensitiveKey] for field
 /// names, or [text] for free text.
 class PocketLogSanitizer {
   const PocketLogSanitizer({
-    this.redact = false,
+    this.redact = !kDebugMode,
     this.sensitiveKeys = defaultSensitiveKeys,
     this.sensitiveKeyFragments = defaultSensitiveKeyFragments,
     this.redactedText = '[REDACTED]',
     this.maxDepth = 12,
+    this.maxTextLength = 50000,
+    this.maxItems = 1000,
+    this.maxNodes = 20000,
   });
 
-  /// Whether to replace sensitive values with [redactedText].
+  /// Whether to replace sensitive values with [redactedText]. Defaults to on
+  /// in profile and release builds, off in debug builds.
   final bool redact;
 
   /// Field names (normalised: lower case, letters and digits only) whose
@@ -39,6 +50,17 @@ class PocketLogSanitizer {
 
   /// How deep [snapshot] descends before giving up on a nested value.
   final int maxDepth;
+
+  /// Longer text is cut to this many characters, and a longer JSON string is
+  /// kept as text instead of being decoded.
+  final int maxTextLength;
+
+  /// The most entries copied from one map or list; the rest are summarised.
+  final int maxItems;
+
+  /// The most values copied by one [snapshot] across the whole tree; past it,
+  /// values are replaced with `…`.
+  final int maxNodes;
 
   static const defaultSensitiveKeys = <String>{
     'pin',
@@ -87,30 +109,50 @@ class PocketLogSanitizer {
   /// Strings that hold JSON are decoded, so a raw response body displays as
   /// a tree. Objects with a `toJson()` are converted through it; anything
   /// else becomes its `toString()`.
-  dynamic snapshot(dynamic value) => _snapshot(value, 0);
+  dynamic snapshot(dynamic value) => _snapshot(value, 0, _Budget(maxNodes));
 
-  dynamic _snapshot(dynamic value, int depth) {
-    if (depth > maxDepth) return redact ? redactedText : value.toString();
+  dynamic _snapshot(dynamic value, int depth, _Budget budget) {
+    if (budget.left-- <= 0) return '…';
+    if (depth > maxDepth) {
+      return redact ? redactedText : _cap(value.toString());
+    }
     if (value == null || value is num || value is bool) return value;
     if (value is Map) {
-      return <String, dynamic>{
-        for (final entry in value.entries)
-          entry.key.toString(): redact && isSensitiveKey(entry.key.toString())
-              ? redactedText
-              : _snapshot(entry.value, depth + 1),
-      };
+      final copy = <String, dynamic>{};
+      var count = 0;
+      for (final entry in value.entries) {
+        if (count == maxItems || budget.left <= 0) {
+          copy['…'] = '${value.length - count} more entries';
+          break;
+        }
+        count++;
+        final key = entry.key.toString();
+        copy[key] = redact && isSensitiveKey(key)
+            ? redactedText
+            : _snapshot(entry.value, depth + 1, budget);
+      }
+      return copy;
     }
     if (value is List<int> && value.length > 64) {
       return '<${value.length} bytes>';
     }
     if (value is Iterable) {
-      return [for (final item in value) _snapshot(item, depth + 1)];
+      final copy = <dynamic>[];
+      for (final item in value) {
+        if (copy.length == maxItems || budget.left <= 0) {
+          copy.add('… ${value.length - copy.length} more items');
+          break;
+        }
+        copy.add(_snapshot(item, depth + 1, budget));
+      }
+      return copy;
     }
     if (value is String) {
       final trimmed = value.trimLeft();
-      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      if (value.length <= maxTextLength &&
+          (trimmed.startsWith('{') || trimmed.startsWith('['))) {
         try {
-          return _snapshot(jsonDecode(value), depth + 1);
+          return _snapshot(jsonDecode(value), depth + 1, budget);
         } on FormatException {
           // Not JSON after all; fall through to plain text.
         }
@@ -119,14 +161,22 @@ class PocketLogSanitizer {
     }
     try {
       final json = (value as dynamic).toJson();
-      return _snapshot(json, depth + 1);
+      return _snapshot(json, depth + 1, budget);
     } catch (_) {
       return text(value.toString());
     }
   }
 
+  String _cap(String value) => value.length <= maxTextLength
+      ? value
+      : '${value.substring(0, maxTextLength)}'
+          '… (${value.length - maxTextLength} more characters)';
+
   /// [value] with bearer tokens, JWTs and `key=value` secrets removed.
+  ///
+  /// Text longer than [maxTextLength] is cut first.
   String text(String value) {
+    value = _cap(value);
     if (!redact) return value;
     return value
         .replaceAll(
@@ -171,4 +221,29 @@ class PocketLogSanitizer {
         )
         .toString();
   }
+}
+
+/// Values [PocketLogSanitizer.snapshot] may still copy.
+class _Budget {
+  _Budget(this.left);
+  int left;
+}
+
+/// Copies nothing: used while the tool is disabled, so an entry handed back
+/// to the caller costs no work and holds no data.
+class PocketLogInertSanitizer extends PocketLogSanitizer {
+  const PocketLogInertSanitizer() : super(redact: true);
+
+  @override
+  dynamic snapshot(dynamic value) => switch (value) {
+        Map() => const <String, dynamic>{},
+        Iterable() => const <dynamic>[],
+        _ => null,
+      };
+
+  @override
+  String text(String value) => '';
+
+  @override
+  String uri(String value) => '';
 }

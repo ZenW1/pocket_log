@@ -33,9 +33,14 @@ class PocketLogConsole {
   PocketLogConsole({
     required PocketLogSanitizer Function() sanitizer,
     this.maxEntries = 1000,
-  }) : _sanitizer = sanitizer;
+    bool Function()? isEnabled,
+  })  : _sanitizer = sanitizer,
+        _isEnabled = isEnabled ?? _always;
+
+  static bool _always() => true;
 
   final PocketLogSanitizer Function() _sanitizer;
+  final bool Function() _isEnabled;
 
   /// The most lines kept; the oldest are dropped first. `0` keeps all.
   int maxEntries;
@@ -48,8 +53,9 @@ class PocketLogConsole {
   ErrorCallback? _previousPlatformError;
   bool _capturingErrors = false;
 
-  /// Adds a line.
+  /// Adds a line. Does nothing while the tool is disabled.
   void log(Object? message, {bool isError = false}) {
+    if (!_isEnabled()) return;
     entries.insert(
       0,
       ConsoleEntry(

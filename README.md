@@ -35,17 +35,32 @@ final dio = Dio()..interceptors.add(PocketLogDioInterceptor());         // 1
 
 MaterialApp(
   navigatorObservers: [PocketLog.instance.navigatorObserver],       // 2
-  builder: (context, child) => PocketLogOverlay(                    // 3
-    enabled: !kReleaseMode,
-    child: child!,
-  ),
+  builder: (context, child) => PocketLogOverlay(child: child!),     // 3
   home: const HomePage(),
 );
 ```
 
-`enabled` defaults to `kDebugMode`. With it off the overlay draws nothing and
-listens to nothing, and it can be flipped at runtime without the app beneath
-losing any state.
+## On, off and release builds
+
+`PocketLog.instance.enabled` is the one switch for the whole tool, and it
+defaults to `kDebugMode`. While it is off nothing is recorded: the Dio
+interceptor passes requests straight through, the console ignores new lines,
+and the overlay draws nothing. Release builds therefore keep no request
+headers or bodies in memory unless you ask for it.
+
+Turn it on for an internal or QA build, before `runApp`:
+
+```dart
+PocketLog.instance.enabled = const bool.fromEnvironment('QA');
+```
+
+It can be flipped at runtime without the app beneath losing any state, and
+what was already logged is kept. `PocketLogOverlay(enabled: …)` still exists
+to show or hide the button alone; when omitted it follows the switch.
+
+Large responses are capped before they are stored (`maxTextLength`,
+`maxItems`, `maxNodes` on `PocketLogSanitizer`), so a multi-megabyte body
+costs a bounded amount of work on the UI thread.
 
 ## Works in any app
 
@@ -224,7 +239,8 @@ PocketLog.instance.console.log('Cart restored', isError: false);
 PocketLog.instance.sanitizer = const PocketLogSanitizer(redact: true);
 ```
 
-With `redact: true`, values under sensitive keys (`token`, `password`,
+Redaction is on by default in profile and release builds and off in debug
+builds; pass `redact` to choose either way. With `redact: true`, values under sensitive keys (`token`, `password`,
 `authorization`, `cookie`, `apiKey`, `pin`, `otp`, …), bearer tokens, JWTs and
 `key=value` secrets in text are replaced with `[REDACTED]` before they are
 stored. Extend the lists, or subclass and override `isSensitiveKey`, `text` or

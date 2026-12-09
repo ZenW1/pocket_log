@@ -17,13 +17,17 @@ class PocketLogNetwork {
     this.captureCallSite = true,
     this.callSiteSkipPatterns = const [],
     VoidCallback? onError,
-  })  : _sanitizer = sanitizer,
+    bool Function()? isEnabled,
+  })  : _sanitizerOf = sanitizer,
         _currentPage = currentPage ?? _noPage,
-        _onError = onError;
+        _onError = onError,
+        _isEnabled = isEnabled ?? _always;
 
   static String? _noPage() => null;
+  static bool _always() => true;
 
-  final PocketLogSanitizer Function() _sanitizer;
+  final PocketLogSanitizer Function() _sanitizerOf;
+  final bool Function() _isEnabled;
   final String? Function() _currentPage;
   final VoidCallback? _onError;
 
@@ -45,7 +49,15 @@ class PocketLogNetwork {
 
   int _nextId = 0;
 
+  /// Whether new entries are recorded. While off, the start methods still
+  /// return an entry, but it holds nothing and is not kept.
+  bool get isEnabled => _isEnabled();
+
+  PocketLogSanitizer _sanitizer() =>
+      isEnabled ? _sanitizerOf() : const PocketLogInertSanitizer();
+
   T _add<T extends NetworkLogEntry>(T entry) {
+    if (!isEnabled) return entry;
     if (_onError case final onError?) {
       var reported = false;
       void check() {
@@ -155,7 +167,7 @@ class PocketLogNetwork {
   ];
 
   String? _callSite() {
-    if (!captureCallSite) return null;
+    if (!captureCallSite || !isEnabled) return null;
     final frames = StackTrace.current.toString().split('\n');
     final kept = <String>[];
     for (final frame in frames) {

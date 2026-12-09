@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:back_button_interceptor/back_button_interceptor.dart';
-import 'package:flutter/foundation.dart';
 // Kept on flutter/material (not material_ui) so the package supports
 // Flutter releases before 3.47.
 // ignore: deprecated_member_use
@@ -32,13 +31,13 @@ import 'widgets/pocket_log_button.dart';
 /// Register [PocketLog.navigatorObserver] with the app as well, for the
 /// Routes page and for naming the screen behind each request.
 ///
-/// With [enabled] false it draws nothing and listens to nothing. It can be
-/// flipped at runtime without disturbing the app beneath it.
+/// While disabled it draws nothing. It can be flipped at runtime, through
+/// [enabled] or [PocketLog.enabled], without disturbing the app beneath it.
 class PocketLogOverlay extends StatefulWidget {
   const PocketLogOverlay({
     super.key,
     required this.child,
-    this.enabled = kDebugMode,
+    this.enabled,
     this.tool,
     this.items = const [],
     this.features = PocketLogFeature.values,
@@ -57,8 +56,10 @@ class PocketLogOverlay extends StatefulWidget {
 
   final Widget child;
 
-  /// Whether the tool shows. Defaults to debug builds only.
-  final bool enabled;
+  /// Whether the tool shows. When omitted, follows [PocketLog.enabled], which
+  /// also controls recording; prefer that switch, so logging stops in builds
+  /// where the tool is hidden.
+  final bool? enabled;
 
   /// The tool to show; [PocketLog.instance] when omitted.
   final PocketLog? tool;
@@ -101,7 +102,9 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
   (PocketLogThemeMode, Color)? _ownThemeKey;
 
   bool get _isOwner => _tool.overlayOwner.value == this;
-  bool get _active => widget.enabled && _isOwner;
+  bool get _enabled => widget.enabled ?? _tool.isEnabled.value;
+  bool get _active => _enabled && _isOwner;
+  late bool _wasEnabled = _enabled;
 
   @override
   void initState() {
@@ -124,10 +127,18 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
       _detach(_tool);
       _tool = tool;
       _attach(tool);
-    } else if (widget.enabled != oldWidget.enabled) {
-      widget.enabled ? _claim() : _release(_tool);
+    } else {
+      _syncEnabled();
     }
   }
+
+  void _syncEnabled() {
+    if (_enabled == _wasEnabled) return;
+    _wasEnabled = _enabled;
+    _enabled ? _claim() : _release(_tool);
+  }
+
+  void _onEnabledChanged() => setState(_syncEnabled);
 
   @override
   void dispose() {
@@ -142,6 +153,8 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
     tool.overlayOwner.addListener(_onOwnerChanged);
     tool.isOpen.addListener(_onOpenChanged);
     tool.pageRequest.addListener(_onPageRequest);
+    tool.isEnabled.addListener(_onEnabledChanged);
+    _wasEnabled = _enabled;
     _claim();
     // Called from initState and didUpdateWidget, which build right after:
     // set the state directly rather than through setState.
@@ -153,11 +166,12 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
     tool.overlayOwner.removeListener(_onOwnerChanged);
     tool.isOpen.removeListener(_onOpenChanged);
     tool.pageRequest.removeListener(_onPageRequest);
+    tool.isEnabled.removeListener(_onEnabledChanged);
     _release(tool);
   }
 
   void _claim() {
-    if (widget.enabled && _tool.overlayOwner.value == null) {
+    if (_enabled && _tool.overlayOwner.value == null) {
       _tool.overlayOwner.value = this;
     }
   }

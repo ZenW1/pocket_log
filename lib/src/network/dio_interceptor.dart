@@ -28,6 +28,7 @@ class PocketLogDioInterceptor extends Interceptor {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    if (!logger.isEnabled) return handler.next(options);
     _guard(() {
       options.extra[_entryKey] = logger.startHttp(
         method: options.method,
