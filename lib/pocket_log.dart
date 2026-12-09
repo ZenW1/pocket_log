@@ -24,6 +24,7 @@ export 'src/network/network_log_entry.dart'
         SocketRequestLogEntry;
 export 'src/network/pocket_log_network.dart' show PocketLogNetwork;
 export 'src/ui/pocket_log_item.dart' show PocketLogFeature, PocketLogItem;
+export 'src/ui/pocket_log_overlay.dart' show PocketLogOverlay;
 export 'src/ui/pocket_log_style.dart'
     show
         PocketLogButtonStyle,
@@ -31,6 +32,7 @@ export 'src/ui/pocket_log_style.dart'
         PocketLogPresentation,
         PocketLogThemeMode,
         PocketLogStyle;
+export 'src/ui/pocket_log_trigger.dart' show PocketLogTrigger;
 export 'src/ui/widgets/pocket_log_page.dart' show PocketLogPage;
 export 'src/ui/widgets/pocket_log_scope.dart' show PocketLogScope;
 export 'src/ui/widgets/json_view.dart' show JsonView;
