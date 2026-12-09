@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (Flutter ${{ matrix.flutter }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The newest stable, and the oldest release pubspec.yaml promises.
+        flutter: [stable, 3.27.4]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ matrix.flutter == 'stable' && '' || matrix.flutter }}
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Check formatting
+        if: matrix.flutter == 'stable'
+        run: dart format --output=none --set-exit-if-changed lib test example/lib example/test
+
+      - name: Analyze
+        # Older releases lack newer lints and deprecations; only errors count.
+        run: flutter analyze ${{ matrix.flutter != 'stable' && '--no-fatal-infos --no-fatal-warnings' || '' }}
+
+      - name: Test
+        run: flutter test
+
+      - name: Test in Chrome
+        if: matrix.flutter == 'stable'
+        run: flutter test --platform chrome
+
+      - name: Example
+        working-directory: example
+        run: |
+          flutter pub get
+          flutter analyze ${{ matrix.flutter != 'stable' && '--no-fatal-infos --no-fatal-warnings' || '' }}
+          flutter test
+
+      - name: Build the example for the web
+        if: matrix.flutter == 'stable'
+        working-directory: example
+        run: flutter build web
+
+  package:
+    name: Package score
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Publish dry run
+        run: dart pub publish --dry-run
+
+      - name: pana (pub.dev score)
+        run: |
+          dart pub global activate pana
+          # Fails when more than 10 of the pub.dev points are missing.
+          dart pub global run pana --no-warning --exit-code-threshold 10 .
