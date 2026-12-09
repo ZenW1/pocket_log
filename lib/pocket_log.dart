@@ -5,7 +5,11 @@
 /// your Dio. See the README for the rest.
 library;
 
+export 'src/console/pocket_log_console.dart'
+    show ConsoleEntry, PocketLogConsole;
 export 'src/core/json.dart' show prettyJson;
 export 'src/core/observable_list.dart'
     show ObservableList, ObservableListBuilder;
 export 'src/core/sanitizer.dart' show PocketLogSanitizer;
+export 'src/navigation/pocket_log_navigator_observer.dart'
+    show PocketLogNavigatorObserver, PocketLogRouteLabel;
