@@ -20,8 +20,9 @@ void main() {
       for (var i = 0; i < lines.length; i++) {
         final line = lines[i];
         if (line.trimLeft().startsWith('///')) continue;
-        if (pattern.hasMatch(line))
+        if (pattern.hasMatch(line)) {
           offenders.add('${file.path}:${i + 1}: $line');
+        }
       }
     }
     expect(offenders, isEmpty, reason: offenders.join('\n'));
