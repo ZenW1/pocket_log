@@ -116,11 +116,12 @@ PocketLog _sampleTool() {
   );
 
   tool.console
-    ..log('App started in 412ms')
-    ..log('Cart restored: 2 items')
-    ..log('GET /v1/cart failed: 503 Service Unavailable', isError: true)
-    ..log('Retrying in 2s')
-    ..log('Push received: order_shipped');
+    ..log('App started in 412ms', level: PocketLogLevel.debug)
+    ..log('Cart restored: 2 items', tag: 'cart')
+    ..log('GET /v1/cart failed: 503 Service Unavailable',
+        level: PocketLogLevel.error, tag: 'api')
+    ..log('Retrying in 2s', level: PocketLogLevel.warning, tag: 'api')
+    ..log('Push received: order_shipped', tag: 'push');
 
   network.simulator
     ..delay.value = const Duration(seconds: 1)
