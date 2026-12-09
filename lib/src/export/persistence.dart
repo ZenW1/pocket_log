@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../console/pocket_log_console.dart';
 import '../network/network_log_entry.dart';
 import '../network/pocket_log_network.dart';
+import '../network/simulator.dart';
 import 'store.dart';
 
 /// Saves the network log and console to a [PocketLogStore] as they change,
@@ -24,6 +25,7 @@ class PocketLogPersistence {
     this.debounce = const Duration(seconds: 1),
     this.maxBytes = 1024 * 1024,
     this.keepBodyChars = 8000,
+    this.keepSimulation = false,
   });
 
   final PocketLogStore store;
@@ -37,6 +39,11 @@ class PocketLogPersistence {
   /// many characters and marked `…[truncated N chars]`. The log in memory
   /// keeps it whole.
   final int keepBodyChars;
+
+  /// Whether to save the simulator's rules and restore them on the next
+  /// launch. Off by default: a fault left on after a restart surprises.
+  /// The global offline switch and delay are never saved.
+  final bool keepSimulation;
 
   /// About the most characters one save writes. The newest requests and
   /// lines are kept first; older ones are dropped to fit.
@@ -66,6 +73,7 @@ class PocketLogPersistence {
     _lastConsoleTop = console.entries.isEmpty ? null : console.entries[0];
     network.changes.addListener(_onChange);
     console.entries.addListener(_onChange);
+    if (keepSimulation) network.simulator.rules.addListener(_onChange);
     try {
       _lifecycle = AppLifecycleListener(onHide: flush, onPause: flush);
     } catch (_) {
@@ -100,6 +108,13 @@ class PocketLogPersistence {
       ];
       network.restoreEntries(entries);
       console.restoreEntries(lines);
+      if (keepSimulation && json['simulation'] is List) {
+        network.simulator.rules.addAll([
+          for (final item in json['simulation'] as List)
+            if (item is Map)
+              PocketLogSimulationRule.fromJson(Map<String, dynamic>.from(item)),
+        ]);
+      }
     } catch (error) {
       debugPrint('pocket_log: ignoring an unreadable saved log: $error');
     }
@@ -215,13 +230,18 @@ class PocketLogPersistence {
     return '{"format":"pocket_log","version":1,'
         '"savedAt":${jsonEncode(DateTime.now().toIso8601String())},'
         '"network":[${kept.reversed.join(',')}],'
-        '"console":[${keptLines.join(',')}]}';
+        '"console":[${keptLines.join(',')}]'
+        '${keepSimulation ? ',"simulation":${jsonEncode([
+                for (final rule in network.simulator.rules.items)
+                  _capped(rule.toJson()),
+              ], toEncodable: (value) => '$value')}' : ''}}';
   }
 
   /// Stops saving. Writes what is pending first.
   Future<void> stop() async {
     network.changes.removeListener(_onChange);
     console.entries.removeListener(_onChange);
+    network.simulator.rules.removeListener(_onChange);
     _lifecycle?.dispose();
     _lifecycle = null;
     await flush();

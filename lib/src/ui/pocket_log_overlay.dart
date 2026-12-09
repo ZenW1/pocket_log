@@ -324,6 +324,7 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
                       badgeCount: style.button.showErrorBadge
                           ? tool.unseenErrorCount
                           : null,
+                      simulating: tool.network.simulator.active,
                     ),
                   ),
                 ),

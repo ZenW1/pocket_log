@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import '../core/observable_list.dart';
@@ -45,19 +47,53 @@ class PocketLogSimulationRule {
   /// A short label, such as `503 · 2.0s`, for the list and the log.
   String get label => [
         if (offline) 'offline',
-        if (statusCode != null) '$statusCode',
+        if (statusCode != null) '$statusCode${body == null ? '' : ' + body'}',
         if (delay > Duration.zero)
           '+${(delay.inMilliseconds / 1000).toStringAsFixed(1)}s',
       ].join(' · ');
 
-  PocketLogSimulationRule copyWith({bool? enabled}) => PocketLogSimulationRule(
-        pattern: pattern,
-        method: method,
-        delay: delay,
-        statusCode: statusCode,
-        body: body,
-        offline: offline,
+  /// A copy with the given fields replaced.
+  PocketLogSimulationRule copyWith({
+    String? pattern,
+    String? method,
+    Duration? delay,
+    int? statusCode,
+    Object? body,
+    bool? offline,
+    bool? enabled,
+  }) =>
+      PocketLogSimulationRule(
+        pattern: pattern ?? this.pattern,
+        method: method ?? this.method,
+        delay: delay ?? this.delay,
+        statusCode: statusCode ?? this.statusCode,
+        body: body ?? this.body,
+        offline: offline ?? this.offline,
         enabled: enabled ?? this.enabled,
+      );
+
+  /// A plain JSON map of the rule; [PocketLogSimulationRule.fromJson] reads
+  /// it back.
+  Map<String, dynamic> toJson() => {
+        'pattern': pattern,
+        if (method != null) 'method': method,
+        if (delay > Duration.zero) 'delayMs': delay.inMilliseconds,
+        if (statusCode != null) 'statusCode': statusCode,
+        if (body != null) 'body': body,
+        if (offline) 'offline': true,
+        'enabled': enabled,
+      };
+
+  /// Reads back [toJson]'s output.
+  factory PocketLogSimulationRule.fromJson(Map<String, dynamic> json) =>
+      PocketLogSimulationRule(
+        pattern: json['pattern'] as String? ?? '',
+        method: json['method'] as String?,
+        delay: Duration(milliseconds: json['delayMs'] as int? ?? 0),
+        statusCode: json['statusCode'] as int?,
+        body: json['body'],
+        offline: json['offline'] == true,
+        enabled: json['enabled'] != false,
       );
 }
 
@@ -89,6 +125,20 @@ class PocketLogSimulation {
         if (delay > Duration.zero) 'delayed ${delay.inMilliseconds}ms',
       ].join(', ');
 
+  /// Whether the fake answer is plain text rather than JSON.
+  bool get isTextBody => responseBody is String;
+
+  /// The fake answer as it goes over the wire: text as it is, anything else
+  /// as JSON.
+  String get encodedBody => switch (responseBody) {
+        final String text => text,
+        final other => jsonEncode(other),
+      };
+
+  /// The fake answer's content type, matching [encodedBody].
+  String get contentType =>
+      isTextBody ? 'text/plain; charset=utf-8' : 'application/json';
+
   /// Waits out [delay].
   Future<void> wait() =>
       delay > Duration.zero ? Future.delayed(delay) : Future.value();
@@ -107,6 +157,17 @@ class PocketLogSimulation {
 ///
 /// It only acts while [PocketLog.enabled] is on.
 class PocketLogSimulator {
+  /// A simulator with nothing switched on.
+  PocketLogSimulator() {
+    changes.addListener(() => _active.value = isActive);
+  }
+
+  final _active = ValueNotifier(false);
+
+  /// Whether anything is switched on, as a listenable; the floating button
+  /// shows a mark while it is.
+  ValueListenable<bool> get active => _active;
+
   /// Every request fails as if there were no connection.
   final ValueNotifier<bool> offline = ValueNotifier(false);
 

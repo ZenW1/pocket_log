@@ -17,6 +17,7 @@ class PocketLogButton extends StatefulWidget {
     required this.onTap,
     this.style = const PocketLogButtonStyle(),
     this.badgeCount,
+    this.simulating,
   });
 
   final VoidCallback onTap;
@@ -24,6 +25,9 @@ class PocketLogButton extends StatefulWidget {
 
   /// Shown as a red badge while above zero.
   final ValueListenable<int>? badgeCount;
+
+  /// Shows a mark while true: network simulation is on.
+  final ValueListenable<bool>? simulating;
 
   @override
   State<PocketLogButton> createState() => _PocketLogButtonState();
@@ -161,9 +165,12 @@ class _PocketLogButtonState extends State<PocketLogButton> {
                   child: Semantics(
                     button: true,
                     label: style.tooltip,
-                    child: _Badge(
-                      count: widget.badgeCount,
-                      child: style.child ?? _DefaultButton(style: style),
+                    child: _SimulatingMark(
+                      active: widget.simulating,
+                      child: _Badge(
+                        count: widget.badgeCount,
+                        child: style.child ?? _DefaultButton(style: style),
+                      ),
                     ),
                   ),
                 ),
@@ -172,6 +179,53 @@ class _PocketLogButtonState extends State<PocketLogButton> {
           ],
         );
       },
+    );
+  }
+}
+
+/// A small mark at the bottom left while network simulation is on, so a
+/// rule left on never goes unnoticed.
+class _SimulatingMark extends StatelessWidget {
+  const _SimulatingMark({required this.active, required this.child});
+
+  final ValueListenable<bool>? active;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = this.active;
+    if (active == null) return child;
+    return ValueListenableBuilder<bool>(
+      valueListenable: active,
+      child: child,
+      builder: (context, on, child) => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          child!,
+          if (on)
+            Positioned(
+              left: -4,
+              bottom: -4,
+              child: Semantics(
+                label: 'Network simulation on',
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: Colors.deepPurple,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: const Icon(
+                    Icons.network_check_rounded,
+                    size: 11,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

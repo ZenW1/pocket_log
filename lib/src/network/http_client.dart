@@ -66,12 +66,10 @@ class PocketLogHttpClient extends http.BaseClient {
         }
         if (simulation.statusCode case final statusCode?) {
           final response = http.StreamedResponse(
-            http.ByteStream.fromBytes(
-              utf8.encode(jsonEncode(simulation.responseBody)),
-            ),
+            http.ByteStream.fromBytes(utf8.encode(simulation.encodedBody)),
             statusCode,
             request: request,
-            headers: {'content-type': 'application/json'},
+            headers: {'content-type': simulation.contentType},
           );
           return _logged(response, entry);
         }

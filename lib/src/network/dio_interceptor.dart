@@ -84,7 +84,7 @@ class PocketLogDioInterceptor extends Interceptor {
       statusCode: statusCode,
       data: simulation.responseBody,
       headers: Headers.fromMap({
-        Headers.contentTypeHeader: [Headers.jsonContentType],
+        Headers.contentTypeHeader: [simulation.contentType],
       }),
     );
     final valid = options.validateStatus(statusCode);

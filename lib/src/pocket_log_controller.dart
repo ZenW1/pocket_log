@@ -199,7 +199,9 @@ class PocketLog {
   /// first, marked as restored.
   ///
   /// Keeps the newest [keepNetwork] requests and [keepConsole] lines, in
-  /// about [maxBytes] characters at most. Each finished entry is encoded
+  /// about [maxBytes] characters at most; text longer than [keepBodyChars]
+  /// is cut in the save. With [keepSimulation], the simulator's rules are
+  /// saved and restored too (never its global offline switch or delay). Each finished entry is encoded
   /// once, so a save costs little however long the log is. Call
   /// it once, early, after setting [enabled].
   Future<void> persistTo(
@@ -208,6 +210,7 @@ class PocketLog {
     int keepConsole = 500,
     int maxBytes = 1024 * 1024,
     int keepBodyChars = 8000,
+    bool keepSimulation = false,
   }) async {
     await stopPersisting();
     final persistence = PocketLogPersistence(
@@ -218,6 +221,7 @@ class PocketLog {
       keepConsole: keepConsole,
       maxBytes: maxBytes,
       keepBodyChars: keepBodyChars,
+      keepSimulation: keepSimulation,
     );
     _persistence = persistence;
     await persistence.start();

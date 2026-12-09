@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 // Kept on flutter/material (not material_ui) so the package supports
 // Flutter releases before 3.47.
 // ignore: deprecated_member_use
@@ -138,6 +140,7 @@ class _RuleEditor extends StatefulWidget {
 class _RuleEditorState extends State<_RuleEditor> {
   final _pattern = TextEditingController();
   final _status = TextEditingController();
+  final _body = TextEditingController();
   String? _method;
   int _delayMs = 0;
   bool _offline = false;
@@ -149,16 +152,35 @@ class _RuleEditorState extends State<_RuleEditor> {
   void dispose() {
     _pattern.dispose();
     _status.dispose();
+    _body.dispose();
     super.dispose();
   }
 
+  /// The body as JSON when it parses, as text otherwise, `null` when empty.
+  Object? get _parsedBody {
+    final text = _body.text.trim();
+    if (text.isEmpty) return null;
+    try {
+      return jsonDecode(text);
+    } on FormatException {
+      return text;
+    }
+  }
+
+  bool get _bodyIsText => _body.text.trim().isNotEmpty && _parsedBody is String;
+
   void _save() {
+    final body = _parsedBody;
+    var status = int.tryParse(_status.text.trim());
+    // A body is only sent as a fake answer, which needs a status.
+    if (body != null && status == null) status = 200;
     Navigator.of(context).pop(
       PocketLogSimulationRule(
         pattern: _pattern.text.trim(),
         method: _method,
         delay: Duration(milliseconds: _delayMs),
-        statusCode: int.tryParse(_status.text.trim()),
+        statusCode: status,
+        body: body,
         offline: _offline,
       ),
     );
@@ -215,6 +237,23 @@ class _RuleEditorState extends State<_RuleEditor> {
                       onPressed: () => setState(() => _status.text = '$status'),
                     ),
                 ],
+              ),
+              const SizedBox(height: 16),
+              ListenableBuilder(
+                listenable: _body,
+                builder: (context, _) => TextField(
+                  controller: _body,
+                  minLines: 2,
+                  maxLines: 8,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                  decoration: InputDecoration(
+                    labelText: 'Answer with body (optional)',
+                    hintText: '{"items": []}',
+                    helperText: _bodyIsText
+                        ? 'Not valid JSON: sent as text'
+                        : 'JSON or text. Without a status, answers 200.',
+                  ),
+                ),
               ),
               const SizedBox(height: 16),
               Text(
