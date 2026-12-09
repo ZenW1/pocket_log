@@ -58,13 +58,15 @@ class PocketLogPersistence {
   /// The global offline switch and delay are never saved.
   final bool keepSimulation;
 
-  /// About the most characters one save writes. The newest requests and
-  /// lines are kept first; older ones are dropped to fit.
+  /// About the most bytes one save writes, counted as UTF-8. The newest
+  /// requests and lines are kept first; older ones, and any single entry
+  /// too big to fit, are dropped.
   final int maxBytes;
 
   // Each finished entry is encoded once, not on every save; an entry that
   // changes (its answer arrives) is encoded again.
   final _encoded = Expando<String>('pocket_log.encoded');
+  final _encodedBytes = Expando<int>('pocket_log.bytes');
   final _watched = Expando<bool>('pocket_log.watched');
 
   /// How many entries and lines were encoded so far, for tests.
@@ -72,7 +74,7 @@ class PocketLogPersistence {
   int encodeCount = 0;
 
   Timer? _timer;
-  bool _writing = false;
+  Future<void>? _running;
   bool _dirty = false;
   int _lastErrorCount = 0;
   ConsoleEntry? _lastConsoleTop;
@@ -80,8 +82,11 @@ class PocketLogPersistence {
 
   /// Reads the previous session into [network] and [console], marked as
   /// restored, then starts saving. A missing or unreadable save is ignored.
-  Future<void> start() async {
-    await _restore();
+  ///
+  /// With [restore] false the store is not read: for starting again with new
+  /// options, when the previous session is already shown.
+  Future<void> start({bool restore = true}) async {
+    if (restore) await _restore();
     _lastErrorCount = _errorCount();
     _lastConsoleTop = console.entries.isEmpty ? null : console.entries[0];
     network.changes.addListener(_onChange);
@@ -117,7 +122,8 @@ class PocketLogPersistence {
       final lines = <ConsoleEntry>[
         for (final item in json['console'] as List? ?? const [])
           if (item is Map)
-            ConsoleEntry.fromJson(Map<String, dynamic>.from(item)),
+            if (_tryLine(Map<String, dynamic>.from(item)) case final line?)
+              line,
       ];
       network.restoreEntries(entries);
       console.restoreEntries(lines);
@@ -125,7 +131,8 @@ class PocketLogPersistence {
         network.simulator.rules.addAll([
           for (final item in json['simulation'] as List)
             if (item is Map)
-              PocketLogSimulationRule.fromJson(Map<String, dynamic>.from(item)),
+              if (_tryRule(Map<String, dynamic>.from(item)) case final rule?)
+                rule,
         ]);
       }
     } catch (error) {
@@ -136,6 +143,22 @@ class PocketLogPersistence {
   static NetworkLogEntry? _tryEntry(Map<String, dynamic> json, int id) {
     try {
       return NetworkLogEntry.fromJson(json, id: id);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static ConsoleEntry? _tryLine(Map<String, dynamic> json) {
+    try {
+      return ConsoleEntry.fromJson(json);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static PocketLogSimulationRule? _tryRule(Map<String, dynamic> json) {
+    try {
+      return PocketLogSimulationRule.fromJson(json);
     } catch (_) {
       return null;
     }
@@ -154,19 +177,27 @@ class PocketLogPersistence {
     _lastConsoleTop = top;
     if (urgent) {
       _timer?.cancel();
-      unawaited(flush());
+      _timer = null;
+      // In a microtask: the entry that just failed may still be telling its
+      // other listeners, one of which forgets its stale encoding.
+      scheduleMicrotask(() => unawaited(flush()));
     } else {
       _timer ??= Timer(debounce, () => unawaited(flush()));
     }
   }
 
-  /// Writes now, if anything changed since the last write.
+  /// Writes now, if anything changed since the last write. Completes once
+  /// everything changed so far is written, including by a write already
+  /// running.
   Future<void> flush() async {
     _timer?.cancel();
     _timer = null;
+    for (var running = _running; running != null; running = _running) {
+      await running;
+    }
     if (!_dirty) return;
-    if (_writing) return; // The running write starts another when it ends.
-    _writing = true;
+    final done = Completer<void>();
+    _running = done.future;
     try {
       while (_dirty) {
         _dirty = false;
@@ -175,7 +206,8 @@ class PocketLogPersistence {
     } catch (error) {
       debugPrint('pocket_log: could not save the log: $error');
     } finally {
-      _writing = false;
+      _running = null;
+      done.complete();
     }
   }
 
@@ -184,7 +216,10 @@ class PocketLogPersistence {
     if (cached != null) return cached;
     if (_watched[entry] != true) {
       _watched[entry] = true;
-      entry.addListener(() => _encoded[entry] = null);
+      entry.addListener(() {
+        _encoded[entry] = null;
+        _encodedBytes[entry] = null;
+      });
     }
     encodeCount++;
     final text = jsonEncode(
@@ -192,14 +227,47 @@ class PocketLogPersistence {
       toEncodable: (value) => '$value',
     );
     // A pending entry will change; encoding it again next time is right.
-    if (!entry.isPending) _encoded[entry] = text;
+    if (!entry.isPending) {
+      _encoded[entry] = text;
+      _encodedBytes[entry] = _utf8Length(text);
+    }
     return text;
   }
 
+  int _bytesOf(Object key, String text) =>
+      _encodedBytes[key] ?? _utf8Length(text);
+
+  /// The length of [text] in UTF-8, without encoding it.
+  static int _utf8Length(String text) {
+    var bytes = 0;
+    for (var i = 0; i < text.length; i++) {
+      final unit = text.codeUnitAt(i);
+      if (unit < 0x80) {
+        bytes += 1;
+      } else if (unit < 0x800) {
+        bytes += 2;
+      } else if (unit >= 0xD800 && unit <= 0xDBFF && i + 1 < text.length) {
+        bytes += 4; // A surrogate pair: one character, four bytes.
+        i++;
+      } else {
+        bytes += 3;
+      }
+    }
+    return bytes;
+  }
+
+  String _cut(String value) {
+    var end = keepBodyChars;
+    // Don't leave half of a surrogate pair behind.
+    final last = value.codeUnitAt(end - 1);
+    if (last >= 0xD800 && last <= 0xDBFF) end--;
+    return '${value.substring(0, end)}'
+        '…[truncated ${value.length - end} chars]';
+  }
+
   Object? _capped(Object? value) => switch (value) {
-        String() when value.length > keepBodyChars =>
-          '${value.substring(0, keepBodyChars)}'
-              '…[truncated ${value.length - keepBodyChars} chars]',
+        String() when value.length > keepBodyChars && keepBodyChars > 0 =>
+          _cut(value),
         Map() => {
             for (final entry in value.entries)
               '${entry.key}': _capped(entry.value),
@@ -212,22 +280,32 @@ class PocketLogPersistence {
     final cached = _encoded[line];
     if (cached != null) return cached;
     encodeCount++;
-    return _encoded[line] = jsonEncode(_capped(line.toJson()));
+    final text = jsonEncode(_capped(line.toJson()));
+    _encodedBytes[line] = _utf8Length(text);
+    return _encoded[line] = text;
   }
 
   String _encode() {
     final entries = network.logs.items;
     final lines = console.entries.items;
-    var budget = maxBytes - 200;
+    final simulation = keepSimulation
+        ? ',"simulation":${jsonEncode([
+                for (final rule in network.simulator.rules.items)
+                  _capped(rule.toJson()),
+              ], toEncodable: (value) => '$value')}'
+        : '';
+    var budget = maxBytes - 200 - _utf8Length(simulation);
 
-    // Newest first, until the share of the budget runs out.
+    // Newest first, while the share of the budget lasts. An entry too big for
+    // what is left is skipped, not the end: older, smaller ones still fit.
     final networkBudget = lines.isEmpty ? budget : budget * 3 ~/ 4;
     final kept = <String>[];
     var used = 0;
     for (var i = entries.length - 1; i >= 0 && kept.length < keepNetwork; i--) {
       final text = _encodeEntry(entries[i]);
-      if (used + text.length + 1 > networkBudget) break;
-      used += text.length + 1;
+      final bytes = _bytesOf(entries[i], text) + 1;
+      if (used + bytes > networkBudget) continue;
+      used += bytes;
       kept.add(text);
     }
     budget -= used;
@@ -235,8 +313,9 @@ class PocketLogPersistence {
     final keptLines = <String>[];
     for (final line in lines.take(keepConsole)) {
       final text = _encodeLine(line);
-      if (text.length + 1 > budget) break;
-      budget -= text.length + 1;
+      final bytes = _bytesOf(line, text) + 1;
+      if (bytes > budget) continue;
+      budget -= bytes;
       keptLines.add(text);
     }
 
@@ -244,10 +323,7 @@ class PocketLogPersistence {
         '"savedAt":${jsonEncode(DateTime.now().toIso8601String())},'
         '"network":[${kept.reversed.join(',')}],'
         '"console":[${keptLines.join(',')}]'
-        '${keepSimulation ? ',"simulation":${jsonEncode([
-                for (final rule in network.simulator.rules.items)
-                  _capped(rule.toJson()),
-              ], toEncodable: (value) => '$value')}' : ''}}';
+        '$simulation}';
   }
 
   /// Stops saving. Writes what is pending first.

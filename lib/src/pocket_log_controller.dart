@@ -205,17 +205,20 @@ class PocketLog {
       );
 
   PocketLogPersistence? _persistence;
+  bool _restoredSaved = false;
 
   /// Keeps the log in [store] from now on, so the next launch shows what
   /// happened before a crash. The previous session's entries are loaded
-  /// first, marked as restored.
+  /// first, marked as restored; calling again (to change options) doesn't
+  /// load them a second time.
   ///
   /// Keeps the newest [keepNetwork] requests and [keepConsole] lines, in
-  /// about [maxBytes] characters at most; text longer than [keepBodyChars]
-  /// is cut in the save. With [keepSimulation], the simulator's rules are
-  /// saved and restored too (never its global offline switch or delay). Each finished entry is encoded
-  /// once, so a save costs little however long the log is. Call
-  /// it once, early, after setting [enabled].
+  /// about [maxBytes] bytes (UTF-8) at most; text longer than
+  /// [keepBodyChars] is cut in the save. With [keepSimulation], the
+  /// simulator's rules are saved and restored too (never its global offline
+  /// switch or delay). Each finished entry is encoded once, so a save costs
+  /// little however long the log is. Call it early, after setting
+  /// [enabled].
   Future<void> persistTo(
     PocketLogStore store, {
     int keepNetwork = 200,
@@ -236,7 +239,11 @@ class PocketLog {
       keepSimulation: keepSimulation,
     );
     _persistence = persistence;
-    await persistence.start();
+    // The previous session is read once; calling again (to change options)
+    // must not load it a second time.
+    final restore = !_restoredSaved;
+    _restoredSaved = true;
+    await persistence.start(restore: restore);
   }
 
   /// Writes any pending change to the store now.

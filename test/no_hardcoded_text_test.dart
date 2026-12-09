@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('no English literals in lib/src/ui widgets', () {
     final pattern = RegExp(
-      r'''(Text\(\s*'[A-Za-z]|tooltip: '[A-Za-z]|hintText: '[A-Za-z]|labelText: '[A-Za-z]|helperText: '[A-Za-z]|title: '[A-Za-z]|subtitle: '[A-Za-z]|say\('[A-Za-z])''',
+      r'''(Text\(\s*'[A-Za-z]|tooltip: '[A-Za-z]|hintText: '[A-Za-z]|labelText: '[A-Za-z]|helperText: '[A-Za-z]|title: '[A-Za-z]|subtitle: '[A-Za-z]|say\('[A-Za-z]|label: '[A-Za-z]|semanticLabel: '[A-Za-z])''',
     );
     final offenders = <String>[];
     for (final file in Directory('lib/src/ui').listSync(recursive: true)) {

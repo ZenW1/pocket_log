@@ -24,8 +24,13 @@
 - Entries and console lines convert to and from JSON (`toJson`, `fromJson`).
 - `PocketLogFeature.simulate` added to the built-in tiles.
 - Saving is incremental and bounded: each finished entry is encoded once;
-  `persistTo` gains `maxBytes` (1 MB), `keepBodyChars` (8000) and
-  `keepSimulation` (off). Restored entries get new, unique numbers.
+  `persistTo` gains `maxBytes` (1 MB, counted in UTF-8), `keepBodyChars`
+  (8000) and `keepSimulation` (off). An entry too big on its own is skipped
+  instead of emptying the save. Restored entries get new, unique numbers.
+  Calling `persistTo` again no longer loads the previous session twice, a
+  failure is saved with its error at once, `flushLogs` and `stopPersisting`
+  wait for a write already running, and one unreadable line no longer
+  discards the whole restore.
 - `PocketLogWebStore` (`package:pocket_log/pocket_log_web.dart`) saves the log
   in the browser's `localStorage`.
 - Console levels: `PocketLogLevel` (debug, info, warning, error), and
@@ -34,15 +39,23 @@
   colours lines. **Behaviour change:** captured `debugPrint` lines are
   `debug`. README recipes connect `package:logging` and `package:logger`.
 - GraphQL requests show their operation (`query GetUser`) in the list,
-  search, Markdown and hiding; `HttpLogEntry.graphQL`.
+  search, Markdown and hiding; `HttpLogEntry.graphQL`. Persisted queries are
+  named from `operationName`. **Behaviour change:** a GraphQL entry's
+  `title` and hide key use the operation, so hiding `GetUser` no longer hides
+  every call to `/graphql`.
 - `network.logIncoming` / `logOutgoing` log any `Stream` or `StreamSink`
-  (a WebSocket channel), passing everything through.
+  (a WebSocket channel), passing everything through. A broadcast stream is
+  logged once, however many listen.
 - Simulate: rules can answer with a custom body from the editor (JSON or
-  text), `PocketLogSimulationRule` has `toJson`/`fromJson` and a full
-  `copyWith`, and the floating button shows a mark while any simulation is on.
-- `PocketLogStrings` makes every piece of panel text translatable, through
-  `PocketLogOverlay(strings:)`. `PocketLogOverlay.title` is now optional and
-  falls back to `strings.title`.
+  text), `PocketLogSimulationRule` has `toJson`/`fromJson` and a `copyWith`
+  for every field, and the floating button shows a mark while any simulation
+  is on. **Behaviour change:** a `String` body is sent as it is, as
+  `text/plain`, not JSON-encoded. With Dio, the fake answer follows the
+  request's `responseType` (`plain`, `bytes`, `stream`).
+- `PocketLogStrings` makes the panel's text translatable, including what
+  screen readers say, through `PocketLogOverlay(strings:)`.
+  `PocketLogOverlay.title` is now optional and falls back to
+  `strings.title`. Rows no longer overflow with long translations.
 - Every public API has a doc comment (`public_member_api_docs` is on).
 - CI on stable and Flutter 3.27; tests also run in Chrome. The example builds
   for web and macOS.

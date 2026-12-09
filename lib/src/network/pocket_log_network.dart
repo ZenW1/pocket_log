@@ -199,23 +199,54 @@ class PocketLogNetwork {
     String? baseUrl,
     String Function(T message)? describe,
   }) {
+    void received(T message) =>
+        _logMessage(source, baseUrl, describe, message, 'received');
+    void failed(Object error) => logEvent(
+        source: source, baseUrl: baseUrl, event: 'error', data: '$error');
+    void closed() =>
+        logEvent(source: source, baseUrl: baseUrl, event: 'closed');
+
+    if (stream.isBroadcast) {
+      // One subscription upstream, so each message is logged once however
+      // many listen.
+      StreamSubscription<T>? upstream;
+      late final StreamController<T> out;
+      out = StreamController<T>.broadcast(
+        sync: true,
+        onListen: () => upstream = stream.listen(
+          (message) {
+            received(message);
+            out.add(message);
+          },
+          onError: (Object error, StackTrace stack) {
+            failed(error);
+            out.addError(error, stack);
+          },
+          onDone: () {
+            closed();
+            out.close();
+          },
+        ),
+        onCancel: () {
+          final subscription = upstream;
+          upstream = null;
+          if (subscription != null) unawaited(subscription.cancel());
+        },
+      );
+      return out.stream;
+    }
     return stream.transform(
       StreamTransformer<T, T>.fromHandlers(
         handleData: (message, sink) {
-          _logMessage(source, baseUrl, describe, message, 'received');
+          received(message);
           sink.add(message);
         },
         handleError: (error, stack, sink) {
-          logEvent(
-            source: source,
-            baseUrl: baseUrl,
-            event: 'error',
-            data: '$error',
-          );
+          failed(error);
           sink.addError(error, stack);
         },
         handleDone: (sink) {
-          logEvent(source: source, baseUrl: baseUrl, event: 'closed');
+          closed();
           sink.close();
         },
       ),

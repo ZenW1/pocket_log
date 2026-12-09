@@ -121,7 +121,10 @@ class _RuleTile extends StatelessWidget {
         title: Text(
           '${rule.method ?? strings.anyMethod}  ${rule.pattern.isEmpty ? strings.everyUrl : rule.pattern}',
         ),
-        subtitle: Text(rule.label.isEmpty ? strings.doesNothing : rule.label),
+        subtitle: Text(
+          strings.ruleSummary?.call(rule) ??
+              (rule.label.isEmpty ? strings.doesNothing : rule.label),
+        ),
         value: rule.enabled,
         onChanged: (value) {
           simulator.rules

@@ -252,7 +252,9 @@ final messages = network.logIncoming(channel.stream,
 final send = network.logOutgoing(channel.sink, source: 'chat');
 ```
 
-Errors and the end of the stream are logged too. For `socket_io_client`, use
+Errors and the end of the stream are logged too, each message once even on
+a broadcast stream with several listeners. Close the socket through
+`channel.sink` itself, to pass a close code and reason. For `socket_io_client`, use
 its own hooks:
 
 ```dart
@@ -365,7 +367,7 @@ once, and a save joins the pieces. Limits, all optional:
 |-|-|-|
 | `keepNetwork` | 200 | newest requests kept |
 | `keepConsole` | 500 | newest console lines kept |
-| `maxBytes` | 1 MB | about the most one save writes; oldest dropped first |
+| `maxBytes` | 1 MB | about the most one save writes (UTF-8); oldest dropped first, and an entry too big on its own is skipped |
 | `keepBodyChars` | 8000 | longer text is cut in the save (not in memory), marked `…[truncated N chars]` |
 | `keepSimulation` | false | also keep the Simulate rules (never Offline or the global delay) |
 
@@ -430,7 +432,7 @@ Logger.root.onRecord.listen((r) => PocketLog.instance.console.log(
 
 ```dart
 // package:logger: add as one more output
-class PocketLogOutput extends LogOutput {
+class LoggerToPocketLog extends LogOutput {
   @override
   void output(OutputEvent event) {
     final origin = event.origin;
@@ -448,7 +450,7 @@ class PocketLogOutput extends LogOutput {
   }
 }
 
-final logger = Logger(output: MultiOutput([ConsoleOutput(), PocketLogOutput()]));
+final logger = Logger(output: MultiOutput([ConsoleOutput(), LoggerToPocketLog()]));
 ```
 
 Both recipes are covered by the package's tests.
@@ -478,23 +480,27 @@ after a request never changes what the log shows.
 
 ## Translations
 
-Every piece of panel text comes from `PocketLogStrings`, in English by
-default. Override what you need:
+The panel's titles, buttons, labels, hints and messages, including what
+screen readers say, come from `PocketLogStrings`, in English by default.
+Override what you need, once:
 
 ```dart
-PocketLogOverlay(
-  strings: PocketLogStrings(
-    network: 'Réseau',
-    search: 'Rechercher',
-    entryCount: (n) => n == 1 ? '1 requête' : '$n requêtes',
-  ),
-  child: child!,
-)
+final frenchTools = PocketLogStrings(
+  network: 'Réseau',
+  search: 'Rechercher',
+  entryCount: (n) => n == 1 ? '1 requête' : '$n requêtes',
+);
+
+PocketLogOverlay(strings: frenchTools, child: child!)
 ```
 
-Text with a number or a name is a function, so the value can go where the
-language needs it. HTTP methods, status codes and format names (cURL, HAR,
-JSON) are not translated.
+Make it once (a top-level `final`, or `const` without functions) rather than
+in `build`, so the panel doesn't rebuild with your app. Text with a number or
+a name is a function, so the value can go where the language needs it.
+
+What the log itself records stays as it is: HTTP methods, status codes,
+GraphQL operations, simulation summaries such as `fake 503, delayed 2000ms`,
+durations, and format names (cURL, HAR, JSON).
 
 ## Showing and hiding
 

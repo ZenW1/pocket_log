@@ -56,7 +56,8 @@ class PocketLogSimulationRule {
           '+${(delay.inMilliseconds / 1000).toStringAsFixed(1)}s',
       ].join(' · ');
 
-  /// A copy with the given fields replaced.
+  /// A copy with the given fields replaced. A `null` argument keeps the
+  /// field as it is; to drop the method, status or body, build a new rule.
   PocketLogSimulationRule copyWith({
     String? pattern,
     String? method,

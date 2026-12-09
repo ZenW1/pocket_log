@@ -110,4 +110,37 @@ void main() {
       expect(entry.key.name, '/users');
     });
   });
+
+  group('edge cases', () {
+    PocketLogGraphQLOperation? detect(Object? payload) =>
+        PocketLogGraphQLOperation.detect(payload, 'https://x.dev/graphql');
+
+    test('a persisted query is named from operationName', () {
+      expect(
+        detect({
+          'operationName': 'GetUser',
+          'extensions': {
+            'persistedQuery': {'version': 1, 'sha256Hash': 'abc'},
+          },
+        })?.label,
+        'query GetUser',
+      );
+      expect(detect({'operationName': 'GetUser'}), isNull);
+    });
+
+    test('block strings and escaped quotes are skipped', () {
+      expect(
+        detect({
+          'query': 'mutation Save { save(note: """query Evil { }""", '
+              'title: "a \\" mutation Bad {") { id } }',
+        })?.label,
+        'mutation Save',
+      );
+    });
+
+    test('unclosed text does not throw', () {
+      expect(detect({'query': 'query Open { a(b: "unterminated'}), isNotNull);
+      expect(detect({'query': '"""never closed'}), isNull);
+    });
+  });
 }

@@ -33,17 +33,12 @@ class PocketLogGraphQLOperation {
   String get label =>
       '$type ${name ?? '(anonymous)'}${batchSize > 1 ? ' +${batchSize - 1}' : ''}';
 
-  static final _named = RegExp(
-    r'\b(query|mutation|subscription)\s+([_A-Za-z][_0-9A-Za-z]*)',
-  );
-  static final _anonymous = RegExp(r'^\s*(query|mutation|subscription)\b');
-  static final _comment = RegExp(r'#[^\n]*');
-
   /// The operation in a request with [payload] as its body and [url], or
   /// `null` when it is not a GraphQL request.
   ///
   /// Understands a JSON body (`{"query": …, "operationName": …}`), a batch
-  /// (a list of those) and a GET with `?query=`.
+  /// (a list of those), a persisted query (`operationName` and
+  /// `extensions.persistedQuery`, no text) and a GET with `?query=`.
   static PocketLogGraphQLOperation? detect(Object? payload, String url) {
     if (payload is List && payload.isNotEmpty) {
       final first = _fromMap(payload.first);
@@ -63,35 +58,133 @@ class PocketLogGraphQLOperation {
   static PocketLogGraphQLOperation? _fromMap(Object? value) {
     if (value is! Map) return null;
     final query = value['query'];
-    if (query is! String) return null;
     final name = value['operationName'];
-    return _fromText(query, name is String ? name : null);
-  }
-
-  static PocketLogGraphQLOperation? _fromText(String query, String? name) {
-    final text = query.replaceAll(_comment, '');
-    // The named operation wins; otherwise the first one in the document.
-    if (name != null && name.isNotEmpty) {
-      for (final match in _named.allMatches(text)) {
-        if (match.group(2) == name) {
-          return PocketLogGraphQLOperation(type: match.group(1)!, name: name);
-        }
-      }
-      final type = _anonymous.firstMatch(text)?.group(1) ?? 'query';
-      return PocketLogGraphQLOperation(type: type, name: name);
-    }
-    if (_named.firstMatch(text) case final match?) {
-      return PocketLogGraphQLOperation(
-        type: match.group(1)!,
-        name: match.group(2),
-      );
-    }
-    if (text.trimLeft().startsWith('{')) {
-      return const PocketLogGraphQLOperation(type: 'query');
-    }
-    if (_anonymous.firstMatch(text) case final match?) {
-      return PocketLogGraphQLOperation(type: match.group(1)!);
+    if (query is String) return _fromText(query, name is String ? name : null);
+    // A persisted query sends a hash instead of the text.
+    final extensions = value['extensions'];
+    if (query == null &&
+        name is String &&
+        name.isNotEmpty &&
+        extensions is Map &&
+        extensions['persistedQuery'] != null) {
+      return PocketLogGraphQLOperation(type: 'query', name: name);
     }
     return null;
   }
+
+  static PocketLogGraphQLOperation? _fromText(String query, String? name) {
+    final operations = _operations(query);
+    if (operations.isEmpty) return null;
+    // The named operation wins; otherwise the first one in the document.
+    if (name != null && name.isNotEmpty) {
+      for (final operation in operations) {
+        if (operation.name == name) return operation;
+      }
+      return PocketLogGraphQLOperation(
+        type: operations.first.type,
+        name: name,
+      );
+    }
+    return operations.first;
+  }
+
+  static const _types = {'query', 'mutation', 'subscription'};
+
+  /// The operations defined at the top of [document], in order. Strings and
+  /// comments are skipped, so a field or an argument that reads `query Foo`
+  /// is not mistaken for one, and an operation must have a `{ … }` body.
+  /// One pass over the text: safe on any input.
+  static List<PocketLogGraphQLOperation> _operations(String document) {
+    final operations = <PocketLogGraphQLOperation>[];
+    var depth = 0;
+    // A definition read at the top, waiting for its body.
+    String? type;
+    String? name;
+    var definition = false;
+    var i = 0;
+    final length = document.length;
+    while (i < length) {
+      final char = document[i];
+      if (char == '#') {
+        while (i < length && document[i] != '\n') {
+          i++;
+        }
+        continue;
+      }
+      if (char == '"') {
+        i = _skipString(document, i);
+        continue;
+      }
+      if (char == '{' || char == '(' || char == '[') {
+        if (char == '{' && depth == 0) {
+          if (type != null) {
+            operations.add(PocketLogGraphQLOperation(type: type, name: name));
+          } else if (!definition) {
+            operations.add(const PocketLogGraphQLOperation(type: 'query'));
+          }
+          type = name = null;
+          definition = false;
+        }
+        depth++;
+        i++;
+        continue;
+      }
+      if (char == '}' || char == ')' || char == ']') {
+        if (depth > 0) depth--;
+        i++;
+        continue;
+      }
+      if (_isNameStart(char.codeUnitAt(0))) {
+        final start = i;
+        while (i < length && _isNamePart(document.codeUnitAt(i))) {
+          i++;
+        }
+        if (depth > 0) continue;
+        final word = document.substring(start, i);
+        if (!definition && type == null) {
+          if (_types.contains(word)) {
+            type = word;
+          } else {
+            // `fragment`, or text that is not GraphQL: its body isn't an
+            // operation.
+            definition = true;
+          }
+        } else if (type != null && name == null && !definition) {
+          name = word;
+          definition = true; // Anything after the name is not the name.
+        }
+        continue;
+      }
+      i++;
+    }
+    return operations;
+  }
+
+  /// The index just past the string starting at [start], block or plain.
+  static int _skipString(String text, int start) {
+    if (text.startsWith('"""', start)) {
+      final end = text.indexOf('"""', start + 3);
+      return end < 0 ? text.length : end + 3;
+    }
+    var i = start + 1;
+    while (i < text.length) {
+      final char = text[i];
+      if (char == '\\') {
+        i += 2;
+      } else if (char == '"' || char == '\n') {
+        return i + 1;
+      } else {
+        i++;
+      }
+    }
+    return i;
+  }
+
+  static bool _isNameStart(int unit) =>
+      unit == 0x5F ||
+      (unit >= 0x41 && unit <= 0x5A) ||
+      (unit >= 0x61 && unit <= 0x7A);
+
+  static bool _isNamePart(int unit) =>
+      _isNameStart(unit) || (unit >= 0x30 && unit <= 0x39);
 }

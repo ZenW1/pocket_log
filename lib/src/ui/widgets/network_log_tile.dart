@@ -154,11 +154,17 @@ class NetworkLogTile extends StatelessWidget {
                             style: small.copyWith(color: colors.primary),
                           ),
                         ),
-                        EverySecond(
-                          builder: (context) => Text(
-                            strings.ago(formatDuration(
-                                DateTime.now().difference(entry.timestamp))),
-                            style: small.copyWith(color: Colors.orange),
+                        // Up to half the row, so a long translation can't
+                        // push the host out.
+                        Flexible(
+                          child: EverySecond(
+                            builder: (context) => Text(
+                              strings.ago(formatDuration(
+                                  DateTime.now().difference(entry.timestamp))),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: small.copyWith(color: Colors.orange),
+                            ),
                           ),
                         ),
                       ],

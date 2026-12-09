@@ -29,6 +29,8 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
   int _current = -1;
   bool _showScrollToTop = false;
 
+  PocketLogConsole? _watched;
+
   @override
   void initState() {
     super.initState();
@@ -36,7 +38,26 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final console = _console;
+    if (console == _watched) return;
+    _unwatch();
+    _watched = console
+      ..entries.addListener(_refreshMatches)
+      ..minLevel.addListener(_refreshMatches);
+  }
+
+  void _unwatch() {
+    _watched
+      ?..entries.removeListener(_refreshMatches)
+      ..minLevel.removeListener(_refreshMatches);
+    _watched = null;
+  }
+
+  @override
   void dispose() {
+    _unwatch();
     _positions.itemPositions.removeListener(_onScroll);
     _search.dispose();
     super.dispose();
@@ -53,14 +74,29 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
     if (_showScrollToTop == atTop) setState(() => _showScrollToTop = !atTop);
   }
 
-  void _runSearch() {
-    final query = _search.text.trim().toLowerCase();
+  List<int> _matchesOf(String query) {
     final entries = _console.visibleEntries;
-    final matches = <int>[
+    return <int>[
       if (query.isNotEmpty)
         for (var i = 0; i < entries.length; i++)
           if (entries[i].message.toLowerCase().contains(query)) i,
     ];
+  }
+
+  /// Keeps the matches in step with new lines and the level filter, without
+  /// moving the list.
+  void _refreshMatches() {
+    if (_query.isEmpty || !mounted) return;
+    final matches = _matchesOf(_query);
+    setState(() {
+      _matches = matches;
+      _current = matches.isEmpty ? -1 : _current.clamp(0, matches.length - 1);
+    });
+  }
+
+  void _runSearch() {
+    final query = _search.text.trim().toLowerCase();
+    final matches = _matchesOf(query);
     setState(() {
       _query = query;
       _matches = matches;

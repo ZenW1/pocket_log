@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../console/pocket_log_console.dart';
+import '../network/simulator.dart';
 
 /// Every piece of text the panel shows, in English by default.
 ///
@@ -117,6 +118,8 @@ class PocketLogStrings {
     this.bodyHint = 'JSON or text. Without a status, answers 200.',
     this.extraDelay = _extraDelay,
     this.offlineRuleHint = 'Fail to connect',
+    this.ruleSummary,
+    this.simulationOn = 'Network simulation on',
     // Console
     this.searchLogs = 'Search logs…',
     this.previousMatch = 'Previous match',
@@ -408,6 +411,14 @@ class PocketLogStrings {
 
   /// Explains a rule's offline switch.
   final String offlineRuleHint;
+
+  /// What a rule does, under its URL on the Simulate page. When `null`, its
+  /// [PocketLogSimulationRule.label] (`503 + body · +2.0s`), or [doesNothing].
+  final String Function(PocketLogSimulationRule rule)? ruleSummary;
+
+  /// What screen readers say for the mark on the floating button while a
+  /// simulation is on.
+  final String simulationOn;
 
   // Console
   /// The console search field's hint.

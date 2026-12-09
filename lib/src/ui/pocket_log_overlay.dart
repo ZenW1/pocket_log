@@ -333,6 +333,7 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
                           ? tool.unseenErrorCount
                           : null,
                       simulating: tool.network.simulator.active,
+                      simulatingLabel: widget.strings.simulationOn,
                     ),
                   ),
                 ),

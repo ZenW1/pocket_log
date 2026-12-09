@@ -27,8 +27,8 @@ void bridgeLogging(PocketLog tool) {
 }
 
 /// package:logger → PocketLog console, as one more output.
-class PocketLogOutput extends lg.LogOutput {
-  PocketLogOutput([PocketLog? tool]) : _tool = tool;
+class LoggerToPocketLog extends lg.LogOutput {
+  LoggerToPocketLog([PocketLog? tool]) : _tool = tool;
 
   final PocketLog? _tool;
 
@@ -159,7 +159,7 @@ void main() {
 
     test('package:logger events arrive as plain messages', () {
       final logger = lg.Logger(
-        output: PocketLogOutput(tool),
+        output: LoggerToPocketLog(tool),
         printer: lg.SimplePrinter(),
         filter: lg.ProductionFilter(),
         level: lg.Level.trace,

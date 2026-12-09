@@ -19,6 +19,7 @@ class PocketLogButton extends StatefulWidget {
     this.style = const PocketLogButtonStyle(),
     this.badgeCount,
     this.simulating,
+    this.simulatingLabel = 'Network simulation on',
   });
 
   /// Runs when the button is tapped.
@@ -32,6 +33,9 @@ class PocketLogButton extends StatefulWidget {
 
   /// Shows a mark while true: network simulation is on.
   final ValueListenable<bool>? simulating;
+
+  /// What screen readers say for the [simulating] mark.
+  final String simulatingLabel;
 
   @override
   State<PocketLogButton> createState() => _PocketLogButtonState();
@@ -171,6 +175,7 @@ class _PocketLogButtonState extends State<PocketLogButton> {
                     label: style.tooltip,
                     child: _SimulatingMark(
                       active: widget.simulating,
+                      label: widget.simulatingLabel,
                       child: _Badge(
                         count: widget.badgeCount,
                         child: style.child ?? _DefaultButton(style: style),
@@ -190,9 +195,14 @@ class _PocketLogButtonState extends State<PocketLogButton> {
 /// A small mark at the bottom left while network simulation is on, so a
 /// rule left on never goes unnoticed.
 class _SimulatingMark extends StatelessWidget {
-  const _SimulatingMark({required this.active, required this.child});
+  const _SimulatingMark({
+    required this.active,
+    required this.label,
+    required this.child,
+  });
 
   final ValueListenable<bool>? active;
+  final String label;
   final Widget child;
 
   @override
@@ -211,7 +221,7 @@ class _SimulatingMark extends StatelessWidget {
               left: -4,
               bottom: -4,
               child: Semantics(
-                label: 'Network simulation on',
+                label: label,
                 child: Container(
                   width: 18,
                   height: 18,

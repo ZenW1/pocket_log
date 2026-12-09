@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -83,7 +85,14 @@ class PocketLogDioInterceptor extends Interceptor {
     final response = Response<dynamic>(
       requestOptions: options,
       statusCode: statusCode,
-      data: simulation.responseBody,
+      // In the shape the caller asked for, as a real answer would be.
+      data: switch (options.responseType) {
+        ResponseType.plain => simulation.encodedBody,
+        ResponseType.bytes => utf8.encode(simulation.encodedBody),
+        ResponseType.stream =>
+          ResponseBody.fromString(simulation.encodedBody, statusCode),
+        _ => simulation.responseBody,
+      },
       headers: Headers.fromMap({
         Headers.contentTypeHeader: [simulation.contentType],
       }),
