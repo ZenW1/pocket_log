@@ -162,8 +162,8 @@ PocketLogOverlay(
 )
 ```
 
-By default (`auto`) the panel has its own quiet look, graphite neutrals with
-colour kept for status, in light or dark to match the app. `light` and `dark`
+By default (`auto`) the panel has its own look, after iOS: Apple's system
+colours on grouped backgrounds, in light or dark to match the app. `light` and `dark`
 fix it; `seedColor` sets its accent. `inherit` uses the app's theme instead,
 and a `style.theme` you pass is used as given.
 Both styles have `copyWith`.

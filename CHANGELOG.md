@@ -1,20 +1,25 @@
 ## 0.2.0
 
-- **A quieter look.** The panel has its own theme: cool graphite neutrals in
-  light and dark, with colour kept for meaning (failed red, pending and
-  simulated amber, succeeded green). The home tiles are uniform, and a
-  custom tile's `color` tints only its icon.
-- **Network rows are easier to scan:** method and path first, host and screen
-  underneath, status and duration right-aligned with tabular figures. Failed
-  rows get a faint red tint; the rest sit on hairline dividers. Screen
-  readers hear the full request, status and timing.
+- **A new look, after iOS.** The panel has its own theme with Apple's
+  system colours (as the Human Interface Guidelines list them, June 2025)
+  in light and dark: grouped grey backgrounds with white cards (black and
+  charcoal in dark), a blue accent, green switches.
+- Home tiles show each tool's icon on a coloured rounded square, as in the
+  iOS Settings app. A custom tile's `color` fills that square; Apple's
+  system colours switch to their dark variants in dark mode.
+- **Network rows are easier to scan:** an inset grouped list; the method in
+  a tinted capsule (GET blue, POST green, PUT orange, PATCH purple, DELETE
+  red), then the path, with host and screen underneath; status and duration
+  right-aligned with tabular figures. Failed rows get a faint red tint.
+  Screen readers hear the full request, status and timing.
 - The Console follows the panel's light or dark theme instead of a fixed
-  black terminal; timestamps are muted and only warnings and errors are
-  coloured. JSON keys recede and values read as content.
+  black terminal; only warnings and errors are coloured, tags are indigo.
+  JSON uses Xcode's syntax colours. Simulate and the other pages use the
+  same grouped cards.
 - **Behaviour change:** `PocketLogThemeMode.auto` is the new default: the
   tool's own theme, light or dark to match the app. Use `inherit` for the
   app's theme as before; `style.theme` is still used when given.
-  `seedColor` is now the accent of that theme and defaults to graphite.
+  `seedColor` is now the accent of that theme and defaults to Apple's blue.
 - The "Clear filters" button stays in view instead of scrolling off with the
   chips.
 
