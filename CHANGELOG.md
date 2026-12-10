@@ -1,65 +1,3 @@
-## Unreleased
-
-- **Behaviour change:** `PocketLog.enabled` (default `kDebugMode`) switches
-  the whole tool. While off, nothing is recorded, the Dio interceptor passes
-  requests through untouched, and the overlay hides. `PocketLogOverlay.enabled`
-  is now optional and follows it when omitted.
-- **Behaviour change:** `PocketLogSanitizer.redact` defaults to on outside
-  debug builds.
-- Large values are capped before they are stored: `maxTextLength`, `maxItems`
-  and `maxNodes` on `PocketLogSanitizer`, so a huge response can't stall a
-  frame.
-- `PocketLogHttpClient` logs the `http` package; bodies still stream.
-- Resend a request from its details (`PocketLogDioInterceptor(dio: dio)`, or
-  any plain `http` request).
-- Network page: filter chips (errors, pending, method, host) and a timing
-  summary (count, failures, average, median, slowest).
-- Simulate page and `PocketLogSimulator`: offline, a delay for every request,
-  and per-URL rules that add a delay or fake a status code. Applied by both
-  clients, marked in the log.
-- Export the session as HAR (Chrome DevTools) or JSON; copy it, or share it
-  through `PocketLog.onExport`.
-- `PocketLog.persistTo(store)` keeps the log across launches and crashes;
-  `PocketLogFileStore` in `package:pocket_log/pocket_log_io.dart`.
-- Entries and console lines convert to and from JSON (`toJson`, `fromJson`).
-- `PocketLogFeature.simulate` added to the built-in tiles.
-- Saving is incremental and bounded: each finished entry is encoded once;
-  `persistTo` gains `maxBytes` (1 MB, counted in UTF-8), `keepBodyChars`
-  (8000) and `keepSimulation` (off). An entry too big on its own is skipped
-  instead of emptying the save. Restored entries get new, unique numbers.
-  Calling `persistTo` again no longer loads the previous session twice, a
-  failure is saved with its error at once, `flushLogs` and `stopPersisting`
-  wait for a write already running, and one unreadable line no longer
-  discards the whole restore.
-- `PocketLogWebStore` (`package:pocket_log/pocket_log_web.dart`) saves the log
-  in the browser's `localStorage`.
-- Console levels: `PocketLogLevel` (debug, info, warning, error), and
-  `console.log(level:, tag:, error:, stackTrace:)`. `isError: true` still
-  works and means `error`. The Console page filters by minimum level and
-  colours lines. **Behaviour change:** captured `debugPrint` lines are
-  `debug`. README recipes connect `package:logging` and `package:logger`.
-- GraphQL requests show their operation (`query GetUser`) in the list,
-  search, Markdown and hiding; `HttpLogEntry.graphQL`. Persisted queries are
-  named from `operationName`. **Behaviour change:** a GraphQL entry's
-  `title` and hide key use the operation, so hiding `GetUser` no longer hides
-  every call to `/graphql`.
-- `network.logIncoming` / `logOutgoing` log any `Stream` or `StreamSink`
-  (a WebSocket channel), passing everything through. A broadcast stream is
-  logged once, however many listen.
-- Simulate: rules can answer with a custom body from the editor (JSON or
-  text), `PocketLogSimulationRule` has `toJson`/`fromJson` and a `copyWith`
-  for every field, and the floating button shows a mark while any simulation
-  is on. **Behaviour change:** a `String` body is sent as it is, as
-  `text/plain`, not JSON-encoded. With Dio, the fake answer follows the
-  request's `responseType` (`plain`, `bytes`, `stream`).
-- `PocketLogStrings` makes the panel's text translatable, including what
-  screen readers say, through `PocketLogOverlay(strings:)`.
-  `PocketLogOverlay.title` is now optional and falls back to
-  `strings.title`. Rows no longer overflow with long translations.
-- Every public API has a doc comment (`public_member_api_docs` is on).
-- CI on stable and Flutter 3.27; tests also run in Chrome. The example builds
-  for web and macOS.
-
 ## 0.1.0
 
 First release of PocketLog.
@@ -87,3 +25,62 @@ First release of PocketLog.
 - Robustness: one overlay per tool even when mounted twice, app state kept
   when the tool is toggled, logging failures never reach the request,
   throwing custom tools are reported instead of crashing the panel.
+- `PocketLog.enabled` (default `kDebugMode`) switches
+  the whole tool. While off, nothing is recorded, the Dio interceptor passes
+  requests through untouched, and the overlay hides. `PocketLogOverlay.enabled`
+  is optional and follows it when omitted.
+- `PocketLogSanitizer.redact` defaults to on outside
+  debug builds.
+- Large values are capped before they are stored: `maxTextLength`, `maxItems`
+  and `maxNodes` on `PocketLogSanitizer`, so a huge response can't stall a
+  frame.
+- `PocketLogHttpClient` logs the `http` package; bodies still stream.
+- Resend a request from its details (`PocketLogDioInterceptor(dio: dio)`, or
+  any plain `http` request).
+- Network page: filter chips (errors, pending, method, host) and a timing
+  summary (count, failures, average, median, slowest).
+- Simulate page and `PocketLogSimulator`: offline, a delay for every request,
+  and per-URL rules that add a delay or fake a status code. Applied by both
+  clients, marked in the log.
+- Export the session as HAR (Chrome DevTools) or JSON; copy it, or share it
+  through `PocketLog.onExport`.
+- `PocketLog.persistTo(store)` keeps the log across launches and crashes;
+  `PocketLogFileStore` in `package:pocket_log/pocket_log_io.dart`.
+- Entries and console lines convert to and from JSON (`toJson`, `fromJson`).
+- `PocketLogFeature.simulate` among the built-in tiles.
+- Saving is incremental and bounded: each finished entry is encoded once;
+  `persistTo` gains `maxBytes` (1 MB, counted in UTF-8), `keepBodyChars`
+  (8000) and `keepSimulation` (off). An entry too big on its own is skipped
+  instead of emptying the save. Restored entries get new, unique numbers.
+  The previous session loads once, however often `persistTo` is called; a
+  failure is saved with its error at once; `flushLogs` and `stopPersisting`
+  wait for a write already running; and one unreadable line doesn't discard
+  the whole restore.
+- `PocketLogWebStore` (`package:pocket_log/pocket_log_web.dart`) saves the log
+  in the browser's `localStorage`.
+- Console levels: `PocketLogLevel` (debug, info, warning, error), and
+  `console.log(level:, tag:, error:, stackTrace:)`. `isError: true` means
+  `error`. The Console page filters by minimum level and
+  colours lines. captured `debugPrint` lines are
+  `debug`. README recipes connect `package:logging` and `package:logger`.
+- GraphQL requests show their operation (`query GetUser`) in the list,
+  search, Markdown and hiding; `HttpLogEntry.graphQL`. Persisted queries are
+  named from `operationName`. a GraphQL entry's
+  `title` and hide key use the operation, so hiding `GetUser` doesn't hide
+  every call to `/graphql`.
+- `network.logIncoming` / `logOutgoing` log any `Stream` or `StreamSink`
+  (a WebSocket channel), passing everything through. A broadcast stream is
+  logged once, however many listen.
+- Simulate: rules can answer with a custom body from the editor (JSON or
+  text), `PocketLogSimulationRule` has `toJson`/`fromJson` and a `copyWith`
+  for every field, and the floating button shows a mark while any simulation
+  is on. a `String` body is sent as it is, as
+  `text/plain`, not JSON-encoded. With Dio, the fake answer follows the
+  request's `responseType` (`plain`, `bytes`, `stream`).
+- `PocketLogStrings` makes the panel's text translatable, including what
+  screen readers say, through `PocketLogOverlay(strings:)`.
+  `PocketLogOverlay.title` is optional and falls back to
+  `strings.title`. Rows don't overflow with long translations.
+- Every public API has a doc comment (`public_member_api_docs` is on).
+- CI on stable and Flutter 3.27; tests also run in Chrome. The example builds
+  for web and macOS.
