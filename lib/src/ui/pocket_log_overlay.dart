@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:back_button_interceptor/back_button_interceptor.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 // Kept on flutter/material (not material_ui) so the package supports
 // Flutter releases before 3.47.
 // ignore: deprecated_member_use
@@ -105,6 +106,10 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
 
   /// Whether the panel is in the tree: while open, and while sliding out.
   bool _panelMounted = false;
+
+  // The sheet compares snapSizes by identity and re-snaps on every change,
+  // so the same list is reused while its values stay the same.
+  List<double>? _snaps;
   ThemeData? _ownTheme;
   (PocketLogThemeMode, Color)? _ownThemeKey;
 
@@ -417,10 +422,12 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
             ? 1.0
             : ((size.height - media.padding.top) / size.height).clamp(0.3, 1.0);
         final minSize = math.min(style.minSheetSize, maxSize);
-        final snaps = style.snapSheetSizes
+        final fresh = style.snapSheetSizes
             ?.where((s) => s > minSize && s < maxSize)
             .toList()
           ?..sort();
+        final snaps =
+            listEquals(fresh, _snaps) ? _snaps : (_snaps = fresh);
         return SlideTransition(
           position: Tween(begin: const Offset(0, 1), end: Offset.zero)
               .animate(curved),

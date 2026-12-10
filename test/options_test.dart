@@ -46,6 +46,34 @@ void main() {
       expect(find.byType(DraggableScrollableSheet), findsOneWidget);
     });
 
+    testWidgets('rebuilding the panel does not re-snap the sheet',
+        (tester) async {
+      // The sheet compares snapSizes by identity: a new list on every build
+      // makes each rebuild schedule a snap on every scroll position, which
+      // throws for one not laid out yet.
+      const style = PocketLogStyle(snapSheetSizes: [0.45]);
+      await tester.pumpWidget(_app(tool, style: style));
+      tool.open();
+      await tester.pumpAndSettle();
+      List<double>? snaps() => tester
+          .widget<DraggableScrollableSheet>(
+              find.byType(DraggableScrollableSheet))
+          .snapSizes;
+      final before = snaps();
+
+      await tester.pumpWidget(_app(tool, style: style));
+      await tester.pump();
+
+      expect(before, [0.45]);
+      expect(identical(snaps(), before), isTrue);
+
+      // A real change still reaches the sheet.
+      await tester.pumpWidget(
+          _app(tool, style: const PocketLogStyle(snapSheetSizes: [0.6])));
+      await tester.pump();
+      expect(snaps(), [0.6]);
+    });
+
     testWidgets('full screen covers the screen', (tester) async {
       await _setScreen(tester, const Size(400, 800));
       await tester.pumpWidget(
