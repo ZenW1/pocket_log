@@ -22,6 +22,10 @@ opens a panel with:
 Release builds record nothing unless you turn it on, secrets are redacted
 outside debug builds, and the log can survive a crash.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ZenW1/pocket_log/main/doc/demo/demo.gif" width="300" alt="The example app on an iPhone: a few requests, then the panel's Network, request details, Console, and Simulate going offline">
+</p>
+
 <p>
   <img src="https://raw.githubusercontent.com/ZenW1/pocket_log/main/doc/screenshots/home.png" width="19%" alt="The panel over an app">
   <img src="https://raw.githubusercontent.com/ZenW1/pocket_log/main/doc/screenshots/network.png" width="19%" alt="Network log with filters">
@@ -34,7 +38,7 @@ outside debug builds, and the log can survive a crash.
 
 ```yaml
 dependencies:
-  pocket_log: ^0.1.0
+  pocket_log: ^0.1.1
 ```
 
 ## Quick start
@@ -560,6 +564,13 @@ Chrome as well.
 flutter test                              # the suite
 flutter test --platform chrome            # the same, on the web
 flutter test tool/screenshots --update-goldens   # re-render doc/screenshots
+```
+
+To re-record `doc/demo`, run the scripted tour in the example app on an iOS
+simulator; it prints `DEMO_SHOT <name>` at each moment worth a screenshot:
+
+```sh
+cd example && flutter test integration_test/demo_test.dart -d <simulator id>
 ```
 
 Releases publish from a version tag (`v0.2.0`) through GitHub Actions; see

@@ -1,3 +1,11 @@
+## 0.1.1
+
+- Fix: with `snapSheetSizes` set, every rebuild of the panel made the sheet
+  snap again, and could throw `Null check operator used on a null value`
+  from `DraggableScrollableSheet` while a page was opening.
+- Demo GIF and screenshots of the example app, on the package page and in the
+  README.
+
 ## 0.1.0
 
 First release of PocketLog.
