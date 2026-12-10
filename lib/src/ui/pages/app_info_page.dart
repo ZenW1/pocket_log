@@ -71,12 +71,14 @@ class PocketLogAppInfoPage extends StatelessWidget {
       ],
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(16),
           sliver: SliverToBoxAdapter(
             child: Card.filled(
               margin: EdgeInsets.zero,
-              color:
-                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(10),
                 child: JsonView(value: data),

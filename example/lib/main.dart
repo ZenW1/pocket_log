@@ -47,11 +47,13 @@ class ExampleApp extends StatelessWidget {
           PocketLogItem(
             icon: Icons.flag_outlined,
             title: 'Feature Flags',
+            color: const Color(0xFFFF2D55), // Apple's system pink
             pageBuilder: (_) => const FeatureFlagsPage(),
           ),
           PocketLogItem(
             icon: Icons.open_in_new,
             title: 'Open Details',
+            color: const Color(0xFF00C0E8), // system cyan
             closeOnTap: true,
             // No BuildContext needed: navigate the app from anywhere.
             onTap: (_) => PocketLog.instance.appNavigator?.push(
@@ -64,6 +66,7 @@ class ExampleApp extends StatelessWidget {
           PocketLogItem(
             icon: Icons.notifications_active_outlined,
             title: 'Fake Push',
+            color: const Color(0xFFFF383C), // system red
             onTap: (_) => PocketLog.instance.network.logEvent(
               source: 'FCM',
               event: 'order_shipped',

@@ -154,7 +154,7 @@ class PocketLogStyle {
     this.homeLayout = PocketLogHomeLayout.grid,
     this.themeMode = PocketLogThemeMode.auto,
     this.theme,
-    this.seedColor = const Color(0xFF16181D),
+    this.seedColor = const Color(0xFF0088FF),
     this.button = const PocketLogButtonStyle(),
     this.initialSheetSize = 0.7,
     this.minSheetSize = 0.25,
@@ -184,8 +184,8 @@ class PocketLogStyle {
   /// [PocketLogThemeMode.inherit].
   final ThemeData? theme;
 
-  /// The accent of the tool's own theme: switches, selection and buttons.
-  /// Graphite by default, which leaves colour to status alone.
+  /// The accent of the tool's own theme: buttons, links and selection.
+  /// Apple's system blue by default.
   final Color seedColor;
 
   /// How the floating button looks and moves.

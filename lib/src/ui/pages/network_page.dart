@@ -151,19 +151,40 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
             return SliverMainAxisGroup(
               slivers: [
                 SliverToBoxAdapter(child: header),
-                SliverList.separated(
-                  itemCount: entries.length,
-                  separatorBuilder: (_, __) =>
-                      const Divider(indent: 16, endIndent: 16),
-                  itemBuilder: (context, index) {
-                    final entry = entries[index];
-                    return NetworkLogTile(
-                      key: ObjectKey(entry),
-                      entry: entry,
-                      onTap: () => _openDetail(context, entry),
-                      onLongPress: () => _confirmHide(context, entry),
-                    );
-                  },
+                SliverPadding(
+                  // An inset grouped list, as in iOS Settings.
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  sliver: SliverList.separated(
+                    itemCount: entries.length,
+                    separatorBuilder: (context, _) => ColoredBox(
+                      color:
+                          Theme.of(context).colorScheme.surfaceContainerLowest,
+                      child: const Divider(indent: 16),
+                    ),
+                    itemBuilder: (context, index) {
+                      final entry = entries[index];
+                      const radius = Radius.circular(12);
+                      return ClipRRect(
+                        key: ObjectKey(entry),
+                        borderRadius: BorderRadius.vertical(
+                          top: index == 0 ? radius : Radius.zero,
+                          bottom: index == entries.length - 1
+                              ? radius
+                              : Radius.zero,
+                        ),
+                        child: ColoredBox(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerLowest,
+                          child: NetworkLogTile(
+                            entry: entry,
+                            onTap: () => _openDetail(context, entry),
+                            onLongPress: () => _confirmHide(context, entry),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ],
             );
@@ -268,17 +289,14 @@ class _FilterBar extends StatelessWidget {
               label,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     fontSize: 12,
-                    color: selected && tint != null ? tint : colors.onSurface,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: selected ? colors.onPrimary : colors.onSurface,
                   ),
             ),
             selected: selected,
             onSelected: (_) => onTap(),
-            selectedColor: tint?.withValues(alpha: 0.12),
-            side: BorderSide(
-              color: selected && tint != null
-                  ? tint.withValues(alpha: 0.4)
-                  : colors.outlineVariant,
-            ),
+            selectedColor: tint ?? colors.primary,
+            side: BorderSide.none,
             visualDensity: VisualDensity.compact,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             padding: EdgeInsets.zero,
@@ -316,11 +334,7 @@ class _FilterBar extends StatelessWidget {
                   child: Text(
                     strings.slowest(formatDuration(
                         PocketLogNetworkStats.durationOf(slowest)!)),
-                    style: style.copyWith(
-                      color: colors.onSurface,
-                      decoration: TextDecoration.underline,
-                      decorationColor: colors.outline,
-                    ),
+                    style: style.copyWith(color: colors.primary),
                   ),
                 ),
             ],

@@ -7,6 +7,7 @@ import '../../pocket_log_controller.dart';
 import '../pocket_log_item.dart';
 import '../pocket_log_strings.dart';
 import '../pocket_log_style.dart';
+import '../pocket_log_theme.dart';
 import '../widgets/pocket_log_scope.dart';
 import 'app_info_page.dart';
 import 'console_page.dart';
@@ -25,21 +26,25 @@ PocketLogItem? pocketLogFeatureItem(
   return switch (feature) {
     PocketLogFeature.network => PocketLogItem(
         icon: Icons.swap_vert_rounded,
+        color: AppleColors.blue,
         title: strings.network,
         pageBuilder: (_) => const PocketLogNetworkPage(),
       ),
     PocketLogFeature.simulate => PocketLogItem(
         icon: Icons.network_check_rounded,
+        color: AppleColors.orange,
         title: strings.simulate,
         pageBuilder: (_) => const PocketLogSimulatePage(),
       ),
     PocketLogFeature.console => PocketLogItem(
         icon: Icons.terminal_rounded,
+        color: AppleColors.indigo,
         title: strings.console,
         pageBuilder: (_) => const PocketLogConsolePage(),
       ),
     PocketLogFeature.navigation => PocketLogItem(
         icon: Icons.layers_outlined,
+        color: AppleColors.teal,
         title: strings.routes,
         pageBuilder: (_) => const PocketLogNavigationPage(),
       ),
@@ -47,11 +52,13 @@ PocketLogItem? pocketLogFeatureItem(
         ? null
         : PocketLogItem(
             icon: Icons.info_outline_rounded,
+            color: AppleColors.green,
             title: strings.appInfo,
             pageBuilder: (_) => PocketLogAppInfoPage(info: appInfo),
           ),
     PocketLogFeature.hideButton => PocketLogItem(
         icon: Icons.visibility_off_outlined,
+        color: AppleColors.gray,
         title: strings.hideTool,
         onTap: (_) => tool.hideButton(),
       ),
@@ -208,42 +215,39 @@ class _GridTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final icon = item.color == null
-        ? colors.onSurface
-        : _foreground(context, item.color!);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       curve: Curves.easeOutQuart,
       duration: Duration(milliseconds: 180 + 20 * index.clamp(0, 10)),
       builder: (context, value, child) => Opacity(opacity: value, child: child),
       child: Material(
-        color: colors.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: colors.outlineVariant),
-        ),
+        color: colors.surfaceContainerLowest,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => _activate(context, item),
           onLongPress:
               item.onLongPress == null ? null : () => _longPress(context, item),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(item.icon, color: icon, size: 24),
-                const SizedBox(height: 8),
-                Text(
-                  item.title,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: colors.onSurface,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 11.5,
-                    height: 1.2,
+                _Badge(item: item, size: 34),
+                const SizedBox(height: 7),
+                // Shrinks rather than overflow with a long translation.
+                Flexible(
+                  child: Text(
+                    item.title,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w500,
+                      fontSize: 11.5,
+                      height: 1.2,
+                    ),
                   ),
                 ),
               ],
@@ -264,12 +268,8 @@ class _ListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return ListTile(
-      leading: Icon(
-        item.icon,
-        color: item.color == null
-            ? colors.onSurfaceVariant
-            : _foreground(context, item.color!),
-      ),
+      tileColor: colors.surfaceContainerLowest,
+      leading: _Badge(item: item, size: 30),
       title: Text(item.title),
       trailing: item.pageBuilder == null
           ? null
@@ -281,12 +281,29 @@ class _ListTile extends StatelessWidget {
   }
 }
 
-/// A readable shade of a tile colour: darker on light panels, lighter on
-/// dark ones.
-Color _foreground(BuildContext context, Color color) {
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  return Color.alphaBlend(
-    (dark ? Colors.white : Colors.black).withValues(alpha: 0.3),
-    color,
-  );
+/// The tool's icon, white on a rounded square of its colour, as in the
+/// iOS Settings app.
+class _Badge extends StatelessWidget {
+  const _Badge({required this.item, required this.size});
+
+  final PocketLogItem item;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final color =
+        AppleColors.resolve(item.color ?? AppleColors.gray, brightness);
+    return Container(
+      width: size,
+      height: size,
+      decoration: ShapeDecoration(
+        color: color,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(size * 0.26),
+        ),
+      ),
+      child: Icon(item.icon, color: Colors.white, size: size * 0.58),
+    );
+  }
 }

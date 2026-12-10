@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../network/simulator.dart';
+import '../pocket_log_theme.dart';
 import '../widgets/format.dart';
 import '../widgets/pocket_log_page.dart';
 import '../widgets/pocket_log_scope.dart';
@@ -50,52 +51,83 @@ class PocketLogSimulatePage extends StatelessWidget {
         slivers: [
           SliverList.list(
             children: [
-              SwitchListTile(
-                secondary: const Icon(Icons.wifi_off_rounded),
-                title: Text(strings.offline),
-                subtitle: Text(strings.offlineHint),
-                value: simulator.offline.value,
-                onChanged: (value) => simulator.offline.value = value,
-              ),
-              ListTile(
-                leading: const Icon(Icons.hourglass_bottom_rounded),
-                title: Text(strings.delayEveryRequest),
-                subtitle: Wrap(
-                  spacing: 6,
-                  children: [
-                    for (final ms in _delays)
-                      ChoiceChip(
-                        label: Text(
-                          ms == 0
-                              ? strings.none
-                              : formatDuration(Duration(milliseconds: ms)),
-                        ),
-                        selected: simulator.delay.value.inMilliseconds == ms,
-                        onSelected: (_) =>
-                            simulator.delay.value = Duration(milliseconds: ms),
-                        visualDensity: VisualDensity.compact,
+              const SizedBox(height: 8),
+              _Group(
+                children: [
+                  SwitchListTile(
+                    secondary: const _IconBadge(
+                      icon: Icons.wifi_off_rounded,
+                      color: AppleColors.blue,
+                    ),
+                    title: Text(strings.offline),
+                    subtitle: Text(strings.offlineHint),
+                    value: simulator.offline.value,
+                    onChanged: (value) => simulator.offline.value = value,
+                  ),
+                  ListTile(
+                    titleAlignment: ListTileTitleAlignment.titleHeight,
+                    leading: const _IconBadge(
+                      icon: Icons.hourglass_bottom_rounded,
+                      color: AppleColors.orange,
+                    ),
+                    title: Text(strings.delayEveryRequest),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final ms in _delays)
+                            ChoiceChip(
+                              label: Text(
+                                ms == 0
+                                    ? strings.none
+                                    : formatDuration(
+                                        Duration(milliseconds: ms)),
+                                style: TextStyle(
+                                  color:
+                                      simulator.delay.value.inMilliseconds == ms
+                                          ? colors.onPrimary
+                                          : colors.onSurface,
+                                ),
+                              ),
+                              selected:
+                                  simulator.delay.value.inMilliseconds == ms,
+                              onSelected: (_) => simulator.delay.value =
+                                  Duration(milliseconds: ms),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                        ],
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                ],
               ),
-              const Divider(),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                padding: const EdgeInsets.fromLTRB(32, 24, 32, 6),
                 child: Text(
                   strings.rules,
-                  style: Theme.of(context).textTheme.titleSmall,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
                 ),
               ),
               if (simulator.rules.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(32, 0, 32, 16),
                   child: Text(
                     strings.noRules,
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
+                )
+              else
+                _Group(
+                  children: [
+                    for (var i = 0; i < simulator.rules.length; i++)
+                      _RuleTile(index: i, simulator: simulator),
+                  ],
                 ),
-              for (var i = 0; i < simulator.rules.length; i++)
-                _RuleTile(index: i, simulator: simulator),
             ],
           ),
         ],
@@ -282,6 +314,55 @@ class _RuleEditorState extends State<_RuleEditor> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Rows on one rounded card with lines between them, as in iOS Settings.
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Material(
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
+          child: Column(
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0) const Divider(indent: 16),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A white icon on a small rounded square of [color].
+class _IconBadge extends StatelessWidget {
+  const _IconBadge({required this.icon, required this.color});
+
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: ShapeDecoration(
+        color: AppleColors.resolve(color, Theme.of(context).brightness),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      child: Icon(icon, color: Colors.white, size: 18),
     );
   }
 }

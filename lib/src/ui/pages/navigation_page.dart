@@ -46,7 +46,10 @@ class PocketLogNavigationPage extends StatelessWidget {
                   final isOverlay = observer.isOverlayRoute(route);
                   return Card.filled(
                     margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                    color: colors.primary.withValues(alpha: 0.1),
+                    color: colors.surfaceContainerLowest,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     child: ListTile(
                       leading: Icon(
                         isOverlay

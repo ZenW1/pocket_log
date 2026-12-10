@@ -187,9 +187,10 @@ class _SectionState extends State<_Section> {
 
   @override
   Widget build(BuildContext context) {
-    final tint = widget.tint ?? Theme.of(context).colorScheme.primary;
+    final colors = Theme.of(context).colorScheme;
+    final tint = widget.tint;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -221,11 +222,14 @@ class _SectionState extends State<_Section> {
             Card.filled(
               margin: EdgeInsets.zero,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(12),
               ),
-              color: tint.withValues(alpha: 0.08),
+              color: tint == null
+                  ? colors.surfaceContainerLowest
+                  : Color.alphaBlend(tint.withValues(alpha: 0.08),
+                      colors.surfaceContainerLowest),
               child: Padding(
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(12),
                 child: widget.child,
               ),
             ),

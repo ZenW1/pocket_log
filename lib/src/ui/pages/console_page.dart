@@ -168,8 +168,11 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
     final console = _console;
     final strings = PocketLogScope.stringsOf(context);
     final tones = _tones = PocketLogTones.of(context);
+    final page = Theme.of(context).colorScheme.surfaceContainerLowest;
     return Scaffold(
+      backgroundColor: page,
       appBar: AppBar(
+        backgroundColor: page,
         title: _searching
             ? TextField(
                 controller: _search,
@@ -298,7 +301,8 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
                           TextSpan(
                             text: '[$tag] ',
                             style: TextStyle(
-                              color: tones.ink,
+                              color: tones
+                                  .textOn(tones.system(AppleColors.indigo)),
                               fontWeight: FontWeight.w600,
                             ),
                           ),

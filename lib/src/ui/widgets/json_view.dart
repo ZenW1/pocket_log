@@ -27,14 +27,15 @@ class JsonView extends StatelessWidget {
   /// Splits [json] into coloured spans.
   static List<TextSpan> highlight(String json, Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    // Keys recede, values read as the content; numbers and literals share
-    // one quiet accent.
-    final keyColor = dark ? const Color(0xFF9EA4AF) : const Color(0xFF5A606C);
+    // Xcode's default theme: keys plain, strings red, numbers blue (amber
+    // in dark), literals as keywords.
+    final keyColor = dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
     final stringColor =
-        dark ? const Color(0xFFE8E9EC) : const Color(0xFF16181D);
+        dark ? const Color(0xFFFC6A5D) : const Color(0xFFC41A16);
     final numberColor =
-        dark ? const Color(0xFF93B4EE) : const Color(0xFF2F5BB5);
-    final literalColor = numberColor;
+        dark ? const Color(0xFFD0BF69) : const Color(0xFF1C00CF);
+    final literalColor =
+        dark ? const Color(0xFFFC5FA3) : const Color(0xFF9B2393);
 
     final spans = <TextSpan>[];
     var last = 0;

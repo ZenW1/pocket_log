@@ -233,7 +233,7 @@ class _SimulatingMark extends StatelessWidget {
                   child: const Icon(
                     Icons.network_check_rounded,
                     size: 10,
-                    color: _ring,
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -325,7 +325,7 @@ class _DefaultButton extends StatelessWidget {
 const _ring = Color(0xFF1C1D21);
 
 /// A simulation is on.
-const _amber = Color(0xFFE3A94F);
+const _amber = Color(0xFFFF8D28);
 
 /// Requests failed.
-const _red = Color(0xFFE5484D);
+const _red = Color(0xFFFF383C);

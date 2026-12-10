@@ -107,7 +107,7 @@ class NetworkLogTile extends StatelessWidget {
             height: 7,
             margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
-              color: tones.warning,
+              color: tones.system(AppleColors.orange),
               shape: BoxShape.circle,
             ),
           )
@@ -168,14 +168,11 @@ class NetworkLogTile extends StatelessWidget {
                               child: Icon(iconFor(entry.key.type),
                                   size: 15, color: tones.muted),
                             )
-                          : Text(
-                              http.method,
-                              maxLines: 1,
-                              overflow: TextOverflow.clip,
-                              style: textTheme.labelSmall?.copyWith(
-                                color: tones.muted,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.4,
+                          : Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: _MethodCapsule(
+                                method: http.method,
+                                tones: tones,
                               ),
                             ),
                     ),
@@ -269,4 +266,37 @@ class NetworkLogTile extends StatelessWidget {
 }
 
 /// Room for the method, so paths line up down the list.
-const double _methodWidth = 52;
+const double _methodWidth = 60;
+
+/// The HTTP method, in its colour on a light tint of it.
+class _MethodCapsule extends StatelessWidget {
+  const _MethodCapsule({required this.method, required this.tones});
+
+  final String method;
+  final PocketLogTones tones;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = tones.forMethod(method);
+    final dark = tones.brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: dark ? 0.22 : 0.13),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        method,
+        maxLines: 1,
+        overflow: TextOverflow.clip,
+        style: TextStyle(
+          color: tones.textOn(color),
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.3,
+          height: 1.2,
+        ),
+      ),
+    );
+  }
+}
