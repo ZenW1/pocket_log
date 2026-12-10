@@ -26,7 +26,7 @@ Future<void> _exercise(WidgetTester tester, PocketLog tool) async {
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), 'users');
   await tester.pumpAndSettle();
-  await tester.tap(find.textContaining('[GET]').first);
+  await tester.tap(find.text('/users').first);
   await tester.pumpAndSettle();
   expect(find.text('Request Info'), findsOneWidget);
 

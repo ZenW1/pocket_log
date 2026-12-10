@@ -51,7 +51,7 @@ class PocketLogItem {
   /// The tile's label.
   final String title;
 
-  /// The tile's tint; the theme's primary colour when omitted.
+  /// The icon's tint; the theme's text colour when omitted.
   final Color? color;
 
   /// Runs when the tile is tapped. [context] is inside the sheet.

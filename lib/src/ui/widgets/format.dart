@@ -20,16 +20,6 @@ String formatClock(DateTime time) {
       '.${time.millisecond.toString().padLeft(3, '0')}';
 }
 
-/// A stable, readable colour for [value], so the same endpoint always gets
-/// the same tag colour.
-Color colorFor(String value) {
-  var hash = 5381;
-  for (final unit in value.codeUnits) {
-    hash = ((hash << 5) + hash + unit) & 0x7fffffff;
-  }
-  return HSLColor.fromAHSL(1, (hash % 360).toDouble(), 0.6, 0.45).toColor();
-}
-
 /// Rebuilds once a second, for "time since" labels.
 class EverySecond extends StatefulWidget {
   /// Creates a widget that calls [builder] again every second.

@@ -32,7 +32,7 @@ class PocketLogSimulatePage extends StatelessWidget {
             IconButton(
               tooltip: strings.turnEverythingOff,
               onPressed: simulator.reset,
-              icon: Icon(Icons.restart_alt_rounded, color: colors.error),
+              icon: const Icon(Icons.restart_alt_rounded),
             ),
         ],
         floatingActionButton: FloatingActionButton.small(

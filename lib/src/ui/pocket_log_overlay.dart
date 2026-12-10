@@ -13,6 +13,7 @@ import '../pocket_log_controller.dart';
 import 'pocket_log_item.dart';
 import 'pocket_log_strings.dart';
 import 'pocket_log_style.dart';
+import 'pocket_log_theme.dart';
 import 'pages/home_page.dart';
 import 'widgets/pocket_log_scope.dart';
 import 'widgets/pocket_log_button.dart';
@@ -111,7 +112,7 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
   // so the same list is reused while its values stay the same.
   List<double>? _snaps;
   ThemeData? _ownTheme;
-  (PocketLogThemeMode, Color)? _ownThemeKey;
+  (Brightness, Color)? _ownThemeKey;
 
   bool get _isOwner => _tool.overlayOwner.value == this;
   bool get _enabled => widget.enabled ?? _tool.isEnabled.value;
@@ -294,24 +295,36 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
 
   ThemeData? Function(BuildContext) get _theme => (context) {
         final style = widget.style;
+        final Brightness brightness;
         switch (style.themeMode) {
           case PocketLogThemeMode.inherit:
             return style.theme;
+          case PocketLogThemeMode.auto:
+            if (style.theme case final theme?) return theme;
+            brightness = _hostBrightness(context);
           case PocketLogThemeMode.light:
+            brightness = Brightness.light;
           case PocketLogThemeMode.dark:
-            final key = (style.themeMode, style.seedColor);
-            if (_ownThemeKey != key) {
-              _ownThemeKey = key;
-              _ownTheme = ThemeData(
-                colorSchemeSeed: style.seedColor,
-                brightness: style.themeMode == PocketLogThemeMode.dark
-                    ? Brightness.dark
-                    : Brightness.light,
-              );
-            }
-            return _ownTheme;
+            brightness = Brightness.dark;
         }
+        final key = (brightness, style.seedColor);
+        if (_ownThemeKey != key) {
+          _ownThemeKey = key;
+          _ownTheme = pocketLogTheme(brightness, style.seedColor);
+        }
+        return _ownTheme;
       };
+
+  /// The app's brightness: its theme's when it has one, otherwise the
+  /// platform's (wrapped around the whole app, there is no theme above).
+  static Brightness _hostBrightness(BuildContext context) {
+    final theme = Theme.of(context);
+    if (context.findAncestorWidgetOfExactType<Theme>() != null) {
+      return theme.brightness;
+    }
+    return MediaQuery.maybePlatformBrightnessOf(context) ??
+        View.of(context).platformDispatcher.platformBrightness;
+  }
 
   Widget _buildLayer() {
     final tool = _tool;
@@ -426,8 +439,7 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
             ?.where((s) => s > minSize && s < maxSize)
             .toList()
           ?..sort();
-        final snaps =
-            listEquals(fresh, _snaps) ? _snaps : (_snaps = fresh);
+        final snaps = listEquals(fresh, _snaps) ? _snaps : (_snaps = fresh);
         return SlideTransition(
           position: Tween(begin: const Offset(0, 1), end: Offset.zero)
               .animate(curved),

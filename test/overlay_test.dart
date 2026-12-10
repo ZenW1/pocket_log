@@ -71,7 +71,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('/users'), findsWidgets);
-    await tester.tap(find.textContaining('[GET]').first);
+    await tester.tap(find.text('/users').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Request Info'), findsOneWidget);

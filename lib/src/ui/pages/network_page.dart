@@ -9,6 +9,7 @@ import '../../export/export.dart';
 import '../../pocket_log_controller.dart';
 import '../../network/network_filter.dart';
 import '../../network/network_log_entry.dart';
+import '../pocket_log_theme.dart';
 import '../widgets/format.dart';
 import '../widgets/pocket_log_page.dart';
 import '../widgets/pocket_log_scope.dart';
@@ -41,10 +42,7 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
       context: context,
       builder: (sheetContext) => SafeArea(
         child: ListTile(
-          leading: Icon(
-            Icons.visibility_off_outlined,
-            color: Theme.of(sheetContext).colorScheme.error,
-          ),
+          leading: const Icon(Icons.visibility_off_outlined),
           title: Text(strings.hide(entry.key.name)),
           subtitle: Text(strings.hidesEveryEntry),
           onTap: () {
@@ -67,7 +65,6 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
   @override
   Widget build(BuildContext context) {
     final logger = PocketLogScope.toolOf(context).network;
-    final colors = Theme.of(context).colorScheme;
     final strings = PocketLogScope.stringsOf(context);
     return PocketLogPage(
       title: TextField(
@@ -100,12 +97,12 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const _HiddenLogsPage()),
           ),
-          icon: Icon(Icons.filter_alt_off_outlined, color: colors.primary),
+          icon: const Icon(Icons.filter_alt_off_outlined),
         ),
         IconButton(
           tooltip: strings.clear,
           onPressed: logger.clear,
-          icon: Icon(Icons.delete_outline_rounded, color: colors.error),
+          icon: const Icon(Icons.delete_outline_rounded),
         ),
       ],
       slivers: [
@@ -154,23 +151,19 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
             return SliverMainAxisGroup(
               slivers: [
                 SliverToBoxAdapter(child: header),
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 8, 8),
-                  sliver: SliverList.builder(
-                    itemCount: entries.length,
-                    itemBuilder: (context, index) {
-                      final entry = entries[index];
-                      return Padding(
-                        key: ObjectKey(entry),
-                        padding: const EdgeInsets.only(top: 6),
-                        child: NetworkLogTile(
-                          entry: entry,
-                          onTap: () => _openDetail(context, entry),
-                          onLongPress: () => _confirmHide(context, entry),
-                        ),
-                      );
-                    },
-                  ),
+                SliverList.separated(
+                  itemCount: entries.length,
+                  separatorBuilder: (_, __) =>
+                      const Divider(indent: 16, endIndent: 16),
+                  itemBuilder: (context, index) {
+                    final entry = entries[index];
+                    return NetworkLogTile(
+                      key: ObjectKey(entry),
+                      entry: entry,
+                      onTap: () => _openDetail(context, entry),
+                      onLongPress: () => _confirmHide(context, entry),
+                    );
+                  },
                 ),
               ],
             );
@@ -260,17 +253,32 @@ class _FilterBar extends StatelessWidget {
       ..sort();
     final stats = PocketLogNetworkStats.of(shown);
     final strings = PocketLogScope.stringsOf(context);
-    final style = TextStyle(fontSize: 11, color: colors.onSurfaceVariant);
+    final style = TextStyle(
+      fontSize: 12,
+      color: colors.onSurfaceVariant,
+      fontFeatures: tabularFigures,
+    );
 
     Widget chip(String label, bool selected, VoidCallback onTap,
             {Color? tint}) =>
         Padding(
           padding: const EdgeInsets.only(right: 6),
           child: FilterChip(
-            label: Text(label, style: const TextStyle(fontSize: 11)),
+            label: Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontSize: 12,
+                    color: selected && tint != null ? tint : colors.onSurface,
+                  ),
+            ),
             selected: selected,
             onSelected: (_) => onTap(),
-            selectedColor: tint?.withValues(alpha: 0.2),
+            selectedColor: tint?.withValues(alpha: 0.12),
+            side: BorderSide(
+              color: selected && tint != null
+                  ? tint.withValues(alpha: 0.4)
+                  : colors.outlineVariant,
+            ),
             visualDensity: VisualDensity.compact,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             padding: EdgeInsets.zero,
@@ -279,7 +287,7 @@ class _FilterBar extends StatelessWidget {
 
     final slowest = stats.slowest;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -309,59 +317,66 @@ class _FilterBar extends StatelessWidget {
                     strings.slowest(formatDuration(
                         PocketLogNetworkStats.durationOf(slowest)!)),
                     style: style.copyWith(
-                      color: colors.primary,
+                      color: colors.onSurface,
                       decoration: TextDecoration.underline,
+                      decorationColor: colors.outline,
                     ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 4),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                chip(
-                  strings.errorsFilter,
-                  filter.errorsOnly,
-                  () => onChanged(
-                      filter.copyWith(errorsOnly: !filter.errorsOnly)),
-                  tint: colors.error,
-                ),
-                chip(
-                  strings.pendingFilter,
-                  filter.pendingOnly,
-                  () => onChanged(
-                      filter.copyWith(pendingOnly: !filter.pendingOnly)),
-                ),
-                for (final method in methods)
-                  chip(
-                    method,
-                    filter.methods.contains(method),
-                    () => onChanged(filter.copyWith(
-                      methods: PocketLogNetworkFilter.toggled(
-                          filter.methods, method),
-                    )),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      chip(
+                        strings.errorsFilter,
+                        filter.errorsOnly,
+                        () => onChanged(
+                            filter.copyWith(errorsOnly: !filter.errorsOnly)),
+                        tint: colors.error,
+                      ),
+                      chip(
+                        strings.pendingFilter,
+                        filter.pendingOnly,
+                        () => onChanged(
+                            filter.copyWith(pendingOnly: !filter.pendingOnly)),
+                      ),
+                      for (final method in methods)
+                        chip(
+                          method,
+                          filter.methods.contains(method),
+                          () => onChanged(filter.copyWith(
+                            methods: PocketLogNetworkFilter.toggled(
+                                filter.methods, method),
+                          )),
+                        ),
+                      if (hosts.length > 1)
+                        for (final host in hosts)
+                          chip(
+                            host,
+                            filter.hosts.contains(host),
+                            () => onChanged(filter.copyWith(
+                              hosts: PocketLogNetworkFilter.toggled(
+                                  filter.hosts, host),
+                            )),
+                          ),
+                    ],
                   ),
-                if (hosts.length > 1)
-                  for (final host in hosts)
-                    chip(
-                      host,
-                      filter.hosts.contains(host),
-                      () => onChanged(filter.copyWith(
-                        hosts:
-                            PocketLogNetworkFilter.toggled(filter.hosts, host),
-                      )),
-                    ),
-                if (!filter.isEmpty)
-                  IconButton(
-                    tooltip: strings.clearFilters,
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.filter_alt_off, size: 18),
-                    onPressed: () => onChanged(const PocketLogNetworkFilter()),
-                  ),
-              ],
-            ),
+                ),
+              ),
+              if (!filter.isEmpty)
+                IconButton(
+                  tooltip: strings.clearFilters,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.filter_alt_off, size: 18),
+                  onPressed: () => onChanged(const PocketLogNetworkFilter()),
+                ),
+            ],
           ),
         ],
       ),
@@ -375,7 +390,6 @@ class _HiddenLogsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final logger = PocketLogScope.toolOf(context).network;
-    final colors = Theme.of(context).colorScheme;
     final strings = PocketLogScope.stringsOf(context);
     return PocketLogPage(
       title: Text(strings.hiddenEntriesTitle),
@@ -383,7 +397,7 @@ class _HiddenLogsPage extends StatelessWidget {
         IconButton(
           tooltip: strings.showAll,
           onPressed: logger.hiddenKeys.clear,
-          icon: Icon(Icons.delete_outline_rounded, color: colors.error),
+          icon: const Icon(Icons.delete_outline_rounded),
         ),
       ],
       slivers: [
@@ -407,7 +421,7 @@ class _HiddenLogsPage extends StatelessWidget {
                   trailing: IconButton(
                     tooltip: strings.showAgain,
                     onPressed: () => logger.unhide(key),
-                    icon: Icon(Icons.close, color: colors.error),
+                    icon: const Icon(Icons.close),
                   ),
                 );
               },

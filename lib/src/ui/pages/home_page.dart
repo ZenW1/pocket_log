@@ -26,25 +26,21 @@ PocketLogItem? pocketLogFeatureItem(
     PocketLogFeature.network => PocketLogItem(
         icon: Icons.swap_vert_rounded,
         title: strings.network,
-        color: const Color(0xFFF44336),
         pageBuilder: (_) => const PocketLogNetworkPage(),
       ),
     PocketLogFeature.simulate => PocketLogItem(
         icon: Icons.network_check_rounded,
         title: strings.simulate,
-        color: const Color(0xFF7E57C2),
         pageBuilder: (_) => const PocketLogSimulatePage(),
       ),
     PocketLogFeature.console => PocketLogItem(
         icon: Icons.terminal_rounded,
         title: strings.console,
-        color: const Color(0xFF455A64),
         pageBuilder: (_) => const PocketLogConsolePage(),
       ),
     PocketLogFeature.navigation => PocketLogItem(
         icon: Icons.layers_outlined,
         title: strings.routes,
-        color: const Color(0xFFF43484),
         pageBuilder: (_) => const PocketLogNavigationPage(),
       ),
     PocketLogFeature.appInfo => appInfo == null
@@ -52,13 +48,11 @@ PocketLogItem? pocketLogFeatureItem(
         : PocketLogItem(
             icon: Icons.info_outline_rounded,
             title: strings.appInfo,
-            color: const Color(0xFFF48C37),
             pageBuilder: (_) => PocketLogAppInfoPage(info: appInfo),
           ),
     PocketLogFeature.hideButton => PocketLogItem(
         icon: Icons.visibility_off_outlined,
         title: strings.hideTool,
-        color: const Color(0xFF5D4037),
         onTap: (_) => tool.hideButton(),
       ),
   };
@@ -212,21 +206,21 @@ class _GridTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = item.color ?? Theme.of(context).colorScheme.primary;
-    final foreground = _foreground(context, color);
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final icon = item.color == null
+        ? colors.onSurface
+        : _foreground(context, item.color!);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      curve: Curves.easeOutCubic,
-      duration: Duration(milliseconds: 220 + 25 * index.clamp(0, 12)),
-      builder: (context, value, child) => Opacity(
-        opacity: value,
-        child: Transform.scale(scale: 0.8 + 0.2 * value, child: child),
-      ),
+      curve: Curves.easeOutQuart,
+      duration: Duration(milliseconds: 180 + 20 * index.clamp(0, 10)),
+      builder: (context, value, child) => Opacity(opacity: value, child: child),
       child: Material(
-        color: color.withValues(alpha: 0.18),
+        color: colors.surfaceContainerLow,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: color.withValues(alpha: 0.4), width: 1.5),
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: colors.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -234,21 +228,23 @@ class _GridTile extends StatelessWidget {
           onLongPress:
               item.onLongPress == null ? null : () => _longPress(context, item),
           child: Padding(
-            padding: const EdgeInsets.all(6),
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(item.icon, color: foreground, size: 28),
-                const SizedBox(height: 4),
+                Icon(item.icon, color: icon, size: 24),
+                const SizedBox(height: 8),
                 Text(
                   item.title,
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelSmall
-                      ?.copyWith(color: foreground),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 11.5,
+                    height: 1.2,
+                  ),
                 ),
               ],
             ),
@@ -266,16 +262,18 @@ class _ListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = item.color ?? Theme.of(context).colorScheme.primary;
+    final colors = Theme.of(context).colorScheme;
     return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: color.withValues(alpha: 0.18),
-        child: Icon(item.icon, color: _foreground(context, color)),
+      leading: Icon(
+        item.icon,
+        color: item.color == null
+            ? colors.onSurfaceVariant
+            : _foreground(context, item.color!),
       ),
       title: Text(item.title),
       trailing: item.pageBuilder == null
           ? null
-          : const Icon(Icons.chevron_right_rounded),
+          : Icon(Icons.chevron_right_rounded, color: colors.outline),
       onTap: () => _activate(context, item),
       onLongPress:
           item.onLongPress == null ? null : () => _longPress(context, item),

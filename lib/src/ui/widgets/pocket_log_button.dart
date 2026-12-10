@@ -226,14 +226,14 @@ class _SimulatingMark extends StatelessWidget {
                   width: 18,
                   height: 18,
                   decoration: BoxDecoration(
-                    color: Colors.deepPurple,
+                    color: _amber,
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1.5),
+                    border: Border.all(color: _ring, width: 2),
                   ),
                   child: const Icon(
                     Icons.network_check_rounded,
-                    size: 11,
-                    color: Colors.white,
+                    size: 10,
+                    color: _ring,
                   ),
                 ),
               ),
@@ -271,9 +271,9 @@ class _Badge extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: Colors.red,
+                  color: _red,
                   borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: Colors.white, width: 1.5),
+                  border: Border.all(color: _ring, width: 2),
                 ),
                 child: Text(
                   value > 99 ? '99+' : '$value',
@@ -306,16 +306,26 @@ class _DefaultButton extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: style.backgroundColor ?? Colors.black.withValues(alpha: 0.85),
+        color: style.backgroundColor ?? _ring.withValues(alpha: 0.94),
         boxShadow: const [
-          BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 3)),
+          BoxShadow(
+              color: Color(0x2E000000), blurRadius: 14, offset: Offset(0, 4)),
         ],
       ),
       child: Icon(
         style.icon,
-        color: style.foregroundColor ?? Colors.white,
+        color: style.foregroundColor ?? const Color(0xFFE8E9EC),
         size: size * 0.5,
       ),
     );
   }
 }
+
+/// The button's graphite, also the ring that sets its badges apart.
+const _ring = Color(0xFF1C1D21);
+
+/// A simulation is on.
+const _amber = Color(0xFFE3A94F);
+
+/// Requests failed.
+const _red = Color(0xFFE5484D);

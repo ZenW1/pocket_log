@@ -82,8 +82,7 @@ Future<List<String>> _visitAll(WidgetTester tester, PocketLog tool) async {
     collect(f.name);
     if (f == PocketLogFeature.network) {
       // Long translations make the tiles tall: scroll the entry into view.
-      final entry = find.textContaining('api.example.com/x',
-          findRichText: true, skipOffstage: false);
+      final entry = find.text('/x', skipOffstage: false);
       await tester.scrollUntilVisible(entry.first, 200,
           scrollable: find
               .byWidgetPredicate((w) =>
@@ -236,8 +235,7 @@ void main() {
     await tester.pumpWidget(_app(tool));
     tool.open(feature: PocketLogFeature.network);
     await tester.pumpAndSettle();
-    await tester
-        .tap(find.textContaining('a.example.com/r', findRichText: true).first);
+    await tester.tap(find.text('/r').first);
     await tester.pumpAndSettle();
     for (var i = 0; i < 2; i++) {
       await tester.runAsync(() async {

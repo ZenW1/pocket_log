@@ -168,6 +168,50 @@ void main() {
       expect(Theme.of(app).brightness, Brightness.light);
     });
 
+    testWidgets('by default the panel has its own look in the app brightness',
+        (tester) async {
+      Future<ThemeData> panelThemeIn(ThemeData appTheme) async {
+        await tester.pumpWidget(MaterialApp(
+          theme: appTheme,
+          builder: (context, child) =>
+              PocketLogOverlay(enabled: true, tool: tool, child: child!),
+          home: const Scaffold(body: Text('App home')),
+        ));
+        tool.open();
+        await tester.pumpAndSettle();
+        return Theme.of(tester.element(find.text('Developer Tools')));
+      }
+
+      final pink = ThemeData(colorSchemeSeed: Colors.pink);
+      final light = await panelThemeIn(pink);
+      expect(light.brightness, Brightness.light);
+      expect(light.colorScheme.primary, isNot(pink.colorScheme.primary));
+
+      final darkApp = ThemeData(
+          colorSchemeSeed: Colors.pink, brightness: Brightness.dark);
+      final dark = await panelThemeIn(darkApp);
+      expect(dark.brightness, Brightness.dark);
+      expect(dark.colorScheme.primary, isNot(darkApp.colorScheme.primary));
+    });
+
+    testWidgets('inherit uses the app theme', (tester) async {
+      final pink = ThemeData(colorSchemeSeed: Colors.pink);
+      await tester.pumpWidget(MaterialApp(
+        theme: pink,
+        builder: (context, child) => PocketLogOverlay(
+          enabled: true,
+          tool: tool,
+          style: const PocketLogStyle(themeMode: PocketLogThemeMode.inherit),
+          child: child!,
+        ),
+        home: const Scaffold(body: Text('App home')),
+      ));
+      tool.open();
+      await tester.pumpAndSettle();
+      final panel = tester.element(find.text('Developer Tools'));
+      expect(Theme.of(panel).colorScheme.primary, pink.colorScheme.primary);
+    });
+
     testWidgets('a custom theme is used as given', (tester) async {
       final theme = ThemeData(primaryColor: Colors.pink);
       await tester.pumpWidget(_app(tool, style: PocketLogStyle(theme: theme)));

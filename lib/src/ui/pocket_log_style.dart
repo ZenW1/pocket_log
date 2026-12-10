@@ -28,8 +28,12 @@ enum PocketLogHomeLayout {
   list,
 }
 
-/// Which brightness the panel uses.
+/// Which theme the panel uses.
 enum PocketLogThemeMode {
+  /// The tool's own theme, light or dark to match the app. The default.
+  /// [PocketLogStyle.theme] is used instead when given.
+  auto,
+
   /// The host app's theme (or [PocketLogStyle.theme] when given).
   inherit,
 
@@ -65,10 +69,10 @@ class PocketLogButtonStyle {
   /// The button's icon, unless [child] replaces it.
   final IconData icon;
 
-  /// Defaults to near-black.
+  /// Defaults to graphite.
   final Color? backgroundColor;
 
-  /// Defaults to white.
+  /// Defaults to an off-white.
   final Color? foregroundColor;
 
   /// Replaces the whole default button; [size] still sets the hit area.
@@ -148,9 +152,9 @@ class PocketLogStyle {
   const PocketLogStyle({
     this.presentation = PocketLogPresentation.bottomSheet,
     this.homeLayout = PocketLogHomeLayout.grid,
-    this.themeMode = PocketLogThemeMode.inherit,
+    this.themeMode = PocketLogThemeMode.auto,
     this.theme,
-    this.seedColor = Colors.indigo,
+    this.seedColor = const Color(0xFF16181D),
     this.button = const PocketLogButtonStyle(),
     this.initialSheetSize = 0.7,
     this.minSheetSize = 0.25,
@@ -172,14 +176,16 @@ class PocketLogStyle {
   /// Whether the home page shows its tools as a grid or a list.
   final PocketLogHomeLayout homeLayout;
 
-  /// Whether the panel follows the app's theme or uses its own light or dark
-  /// one.
+  /// Whether the panel uses its own theme (light, dark, or matching the app)
+  /// or the app's.
   final PocketLogThemeMode themeMode;
 
-  /// The panel's theme with [PocketLogThemeMode.inherit], instead of the app's.
+  /// A theme for the panel, used as given with [PocketLogThemeMode.auto] and
+  /// [PocketLogThemeMode.inherit].
   final ThemeData? theme;
 
-  /// The colour [PocketLogThemeMode.light] and [PocketLogThemeMode.dark] build from.
+  /// The accent of the tool's own theme: switches, selection and buttons.
+  /// Graphite by default, which leaves colour to status alone.
   final Color seedColor;
 
   /// How the floating button looks and moves.

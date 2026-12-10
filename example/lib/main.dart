@@ -29,7 +29,7 @@ class ExampleApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'pocket_log',
-      theme: ThemeData(colorSchemeSeed: Colors.indigo),
+      theme: ThemeData(colorSchemeSeed: const Color(0xFF3D5A80)),
       navigatorObservers: [PocketLog.instance.navigatorObserver],
       builder: (context, child) => PocketLogOverlay(
         style: const PocketLogStyle(
@@ -47,7 +47,6 @@ class ExampleApp extends StatelessWidget {
           PocketLogItem(
             icon: Icons.flag_outlined,
             title: 'Feature Flags',
-            color: Colors.teal,
             pageBuilder: (_) => const FeatureFlagsPage(),
           ),
           PocketLogItem(
@@ -65,7 +64,6 @@ class ExampleApp extends StatelessWidget {
           PocketLogItem(
             icon: Icons.notifications_active_outlined,
             title: 'Fake Push',
-            color: Colors.deepPurple,
             onTap: (_) => PocketLog.instance.network.logEvent(
               source: 'FCM',
               event: 'order_shipped',

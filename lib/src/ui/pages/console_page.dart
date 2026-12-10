@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../../console/pocket_log_console.dart';
+import '../pocket_log_theme.dart';
 import '../widgets/pocket_log_scope.dart';
 import '../widgets/format.dart';
 
@@ -20,6 +21,7 @@ class PocketLogConsolePage extends StatefulWidget {
 
 class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
   final _search = TextEditingController();
+  late PocketLogTones _tones;
   final _scroll = ItemScrollController();
   final _positions = ItemPositionsListener.create();
 
@@ -150,9 +152,9 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
         TextSpan(
           text: text.substring(index, index + _query.length),
           style: TextStyle(
-            color: Colors.black,
+            color: _tones.ink,
             backgroundColor:
-                isCurrent ? Colors.orange : Colors.lightGreenAccent,
+                _tones.warning.withValues(alpha: isCurrent ? 0.45 : 0.2),
           ),
         ),
       );
@@ -165,21 +167,16 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
   Widget build(BuildContext context) {
     final console = _console;
     final strings = PocketLogScope.stringsOf(context);
+    final tones = _tones = PocketLogTones.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF111111),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1E1E1E),
-        foregroundColor: Colors.white,
         title: _searching
             ? TextField(
                 controller: _search,
                 autofocus: true,
-                style: const TextStyle(color: Colors.white),
-                cursorColor: Colors.white,
                 decoration: InputDecoration(
                   hintText: strings.searchLogs,
-                  hintStyle:
-                      TextStyle(color: Colors.white.withValues(alpha: 0.5)),
+                  filled: false,
                   border: InputBorder.none,
                 ),
                 textInputAction: TextInputAction.search,
@@ -192,7 +189,11 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
               Center(
                 child: Text(
                   '${_current + 1}/${_matches.length}',
-                  style: const TextStyle(fontSize: 12),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: tones.muted,
+                    fontFeatures: tabularFigures,
+                  ),
                 ),
               ),
             IconButton(
@@ -249,7 +250,7 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
               child: Text(
                 strings
                     .noLinesAtLevel(strings.levelName(console.minLevel.value)),
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(color: tones.muted),
               ),
             );
           }
@@ -260,7 +261,7 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
                 child: Text(
                   strings.consoleEmpty,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70),
+                  style: TextStyle(color: tones.muted),
                 ),
               ),
             );
@@ -276,29 +277,33 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
               final entry = entries[index];
               final isCurrent = _current != -1 && _matches[_current] == index;
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                padding: EdgeInsets.fromLTRB(16, index == 0 ? 8 : 2, 16, 2),
                 child: Opacity(
                   // Lines from the previous session are dimmed.
                   opacity: entry.restored ? 0.55 : 1,
                   child: SelectableText.rich(
                     TextSpan(
                       style: const TextStyle(
-                        fontSize: 10,
+                        fontSize: 11.5,
+                        height: 1.45,
                         fontFamily: 'monospace',
                         fontFamilyFallback: ['Menlo', 'Courier', 'Courier New'],
                       ),
                       children: [
                         TextSpan(
-                          text: '[${formatClock(entry.createdAt)}]> ',
-                          style: const TextStyle(color: Colors.yellow),
+                          text: '${formatClock(entry.createdAt)}  ',
+                          style: TextStyle(color: tones.muted),
                         ),
                         if (entry.tag case final tag?)
                           TextSpan(
                             text: '[$tag] ',
-                            style: const TextStyle(color: Colors.cyanAccent),
+                            style: TextStyle(
+                              color: tones.ink,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ..._highlight(
-                            entry.message, levelColor(entry.level), isCurrent),
+                        ..._highlight(entry.message,
+                            levelColor(tones, entry.level), isCurrent),
                       ],
                     ),
                   ),
@@ -313,11 +318,11 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
 }
 
 /// The text colour of a console line at [level].
-Color levelColor(PocketLogLevel level) => switch (level) {
-      PocketLogLevel.debug => Colors.white54,
-      PocketLogLevel.info => Colors.white,
-      PocketLogLevel.warning => Colors.amberAccent,
-      PocketLogLevel.error => Colors.redAccent,
+Color levelColor(PocketLogTones tones, PocketLogLevel level) => switch (level) {
+      PocketLogLevel.debug => tones.muted,
+      PocketLogLevel.info => tones.ink,
+      PocketLogLevel.warning => tones.warning,
+      PocketLogLevel.error => tones.error,
     };
 
 /// Picks the least serious level the console shows.
@@ -337,7 +342,9 @@ class _LevelMenu extends StatelessWidget {
         initialValue: min,
         icon: Icon(
           Icons.filter_list_rounded,
-          color: min == PocketLogLevel.debug ? null : levelColor(min),
+          color: min == PocketLogLevel.debug
+              ? null
+              : levelColor(PocketLogTones.of(context), min),
         ),
         onSelected: (level) {
           console.minLevel.value = level;
