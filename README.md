@@ -38,7 +38,7 @@ outside debug builds, and the log can survive a crash.
 
 ```yaml
 dependencies:
-  pocket_log: ^0.1.1
+  pocket_log: ^0.2.0
 ```
 
 ## Quick start
@@ -140,8 +140,8 @@ PocketLogOverlay(
   style: const PocketLogStyle(
     presentation: PocketLogPresentation.adaptive, // bottomSheet | fullScreen | sidePanel | adaptive
     homeLayout: PocketLogHomeLayout.list,         // grid | list
-    themeMode: PocketLogThemeMode.dark,           // inherit | light | dark
-    seedColor: Colors.teal,                   // for light/dark
+    themeMode: PocketLogThemeMode.dark,           // auto | inherit | light | dark
+    seedColor: Colors.teal,                   // accent of the tool's own theme
     initialSheetSize: 0.6,
     snapSheetSizes: [0.4, 0.8],
     sidePanelWidth: 420,
@@ -162,7 +162,10 @@ PocketLogOverlay(
 )
 ```
 
-`themeMode: inherit` uses the app's theme, or `style.theme` when you pass one.
+By default (`auto`) the panel has its own quiet look, graphite neutrals with
+colour kept for status, in light or dark to match the app. `light` and `dark`
+fix it; `seedColor` sets its accent. `inherit` uses the app's theme instead,
+and a `style.theme` you pass is used as given.
 Both styles have `copyWith`.
 
 ### Keyboard

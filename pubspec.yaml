@@ -2,7 +2,7 @@ name: pocket_log
 description: >-
   In-app debug panel for Flutter: network inspector for Dio and http with HAR
   export and fault simulation, console, routes, app info and custom tools.
-version: 0.1.1
+version: 0.2.0
 homepage: https://github.com/ZenW1/pocket_log
 repository: https://github.com/ZenW1/pocket_log
 issue_tracker: https://github.com/ZenW1/pocket_log/issues
