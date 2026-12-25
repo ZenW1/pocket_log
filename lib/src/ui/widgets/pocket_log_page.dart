@@ -3,6 +3,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../pocket_log_theme.dart';
 import 'pocket_log_scope.dart';
 
 /// The frame every debug-tool page uses: a pinned app bar over a scroll view
@@ -65,6 +66,8 @@ class PocketLogPage extends StatelessWidget {
             title: title,
             actions: actions,
             shape: const Border(),
+            iconTheme: toolbarIcons(context),
+            actionsIconTheme: toolbarIcons(context),
           ),
           ...slivers,
           const SliverSafeArea(

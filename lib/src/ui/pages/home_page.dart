@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 // Kept on flutter/material (not material_ui) so the package supports
 // Flutter releases before 3.47.
 // ignore: deprecated_member_use
@@ -114,6 +116,73 @@ class PocketLogHomePage extends StatelessWidget {
     ];
   }
 
+  /// As many columns as [tileExtent] allows, whatever the text size, and
+  /// tiles as tall as the longest title needs. Large text is brought down
+  /// just enough to keep the longest word in one piece.
+  ({SliverGridDelegate delegate, TextScaler titleScaler}) _grid(
+      BuildContext context, double width, List<PocketLogItem> tiles) {
+    const spacing = 10.0;
+    final columns = math.max(1, (width / (tileExtent + spacing)).ceil());
+    final tileWidth =
+        math.max(0.0, (width - (columns - 1) * spacing) / columns);
+    final titleWidth = math.max(0.0, tileWidth - _GridTile.padding.horizontal);
+
+    var style = DefaultTextStyle.of(context)
+        .style
+        .merge(_GridTile.titleStyle(context, null));
+    if (MediaQuery.boldTextOf(context)) {
+      style = style.copyWith(fontWeight: FontWeight.bold);
+    }
+    final painter = TextPainter(
+      textAlign: TextAlign.center,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    );
+    double largest(double Function() measure) {
+      var most = 0.0;
+      for (final tile in tiles) {
+        painter
+          ..text = TextSpan(text: tile.title, style: style)
+          ..layout(maxWidth: titleWidth);
+        most = math.max(most, measure());
+      }
+      return most;
+    }
+
+    const size = _GridTile.titleSize;
+    final scale = painter.textScaler.scale(size) / size;
+    final smallest = math.min(scale, 1.0);
+    var fitting = scale;
+    // Letter spacing doesn't scale, so one step may fall just short.
+    for (var step = 0; step < 5 && fitting > smallest; step++) {
+      final longestWord = largest(() => painter.minIntrinsicWidth);
+      if (longestWord <= titleWidth) break;
+      fitting = math.max(smallest, fitting * (titleWidth - 1) / longestWord);
+      painter.textScaler = TextScaler.linear(fitting);
+    }
+    final tallest = largest(() => painter.height);
+    final titleScaler = painter.textScaler;
+    painter.dispose();
+    return (
+      titleScaler: titleScaler,
+      delegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        mainAxisSpacing: spacing,
+        crossAxisSpacing: spacing,
+        mainAxisExtent: math.max(
+          tileWidth,
+          // Two spare pixels for rounding.
+          _GridTile.padding.vertical +
+              _GridTile.badgeSize +
+              _GridTile.gap +
+              tallest +
+              2,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tiles = _tiles(
@@ -142,15 +211,20 @@ class PocketLogHomePage extends StatelessWidget {
           switch (layout) {
             PocketLogHomeLayout.grid => SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                sliver: SliverGrid.builder(
-                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: tileExtent,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                  ),
-                  itemCount: tiles.length,
-                  itemBuilder: (context, index) =>
-                      _GridTile(index: index, item: tiles[index]),
+                sliver: SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final grid =
+                        _grid(context, constraints.crossAxisExtent, tiles);
+                    return SliverGrid.builder(
+                      gridDelegate: grid.delegate,
+                      itemCount: tiles.length,
+                      itemBuilder: (context, index) => _GridTile(
+                        index: index,
+                        item: tiles[index],
+                        titleScaler: grid.titleScaler,
+                      ),
+                    );
+                  },
                 ),
               ),
             PocketLogHomeLayout.list => SliverList.builder(
@@ -206,48 +280,67 @@ void _longPress(BuildContext context, PocketLogItem item) {
 }
 
 class _GridTile extends StatelessWidget {
-  const _GridTile({required this.index, required this.item});
+  const _GridTile({
+    required this.index,
+    required this.item,
+    required this.titleScaler,
+  });
+
+  // Also used to work out how tall the tiles must be.
+  static const padding = EdgeInsets.all(6);
+  static const badgeSize = 34.0;
+  static const gap = 5.0;
+  static const titleSize = 11.0;
+
+  static TextStyle? titleStyle(BuildContext context, Color? color) =>
+      Theme.of(context)
+          .textTheme
+          .labelSmall
+          ?.copyWith(color: color, fontSize: titleSize, height: 1.2);
 
   final int index;
   final PocketLogItem item;
+  final TextScaler titleScaler;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final color = _colorOf(context, item);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      curve: Curves.easeOutQuart,
-      duration: Duration(milliseconds: 180 + 20 * index.clamp(0, 10)),
-      builder: (context, value, child) => Opacity(opacity: value, child: child),
+      curve: Curves.easeOutCubic,
+      duration: Duration(milliseconds: 220 + 25 * index.clamp(0, 12)),
+      builder: (context, value, child) => Opacity(
+        opacity: value,
+        child: Transform.scale(scale: 0.8 + 0.2 * value, child: child),
+      ),
       child: Material(
-        color: colors.surfaceContainerLowest,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        color: color.withValues(alpha: 0.18),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: color.withValues(alpha: 0.4), width: 1.5),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => _activate(context, item),
           onLongPress:
               item.onLongPress == null ? null : () => _longPress(context, item),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
+            padding: padding,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _Badge(item: item, size: 34),
-                const SizedBox(height: 7),
-                // Shrinks rather than overflow with a long translation.
+                IconBadge(
+                  icon: item.icon,
+                  color: _baseColorOf(context, item),
+                  size: badgeSize,
+                ),
+                const SizedBox(height: gap),
                 Flexible(
                   child: Text(
                     item.title,
                     textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.onSurface,
-                      fontWeight: FontWeight.w500,
-                      fontSize: 11.5,
-                      height: 1.2,
-                    ),
+                    textScaler: titleScaler,
+                    style: titleStyle(context, _readable(context, color)),
                   ),
                 ),
               ],
@@ -266,14 +359,16 @@ class _ListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return ListTile(
-      tileColor: colors.surfaceContainerLowest,
-      leading: _Badge(item: item, size: 30),
+      leading: IconBadge(
+        icon: item.icon,
+        color: _baseColorOf(context, item),
+        size: 34,
+      ),
       title: Text(item.title),
       trailing: item.pageBuilder == null
           ? null
-          : Icon(Icons.chevron_right_rounded, color: colors.outline),
+          : const Icon(Icons.chevron_right_rounded),
       onTap: () => _activate(context, item),
       onLongPress:
           item.onLongPress == null ? null : () => _longPress(context, item),
@@ -281,29 +376,22 @@ class _ListTile extends StatelessWidget {
   }
 }
 
-/// The tool's icon, white on a rounded square of its colour, as in the
-/// iOS Settings app.
-class _Badge extends StatelessWidget {
-  const _Badge({required this.item, required this.size});
+/// The item's colour in its light appearance.
+Color _baseColorOf(BuildContext context, PocketLogItem item) =>
+    item.color ?? Theme.of(context).colorScheme.primary;
 
-  final PocketLogItem item;
-  final double size;
+/// The item's colour in the panel's light or dark appearance.
+Color _colorOf(BuildContext context, PocketLogItem item) => AppleColors.resolve(
+    _baseColorOf(context, item), Theme.of(context).brightness);
 
-  @override
-  Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
-    final color =
-        AppleColors.resolve(item.color ?? AppleColors.gray, brightness);
-    return Container(
-      width: size,
-      height: size,
-      decoration: ShapeDecoration(
-        color: color,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(size * 0.26),
-        ),
-      ),
-      child: Icon(item.icon, color: Colors.white, size: size * 0.58),
-    );
-  }
+/// A shade of a tile's [color] that reads on it: darker on light panels,
+/// lighter on dark ones.
+Color _readable(BuildContext context, Color color) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return Color.alphaBlend(
+    dark
+        ? Colors.white.withValues(alpha: 0.4)
+        : Colors.black.withValues(alpha: 0.5),
+    color,
+  );
 }

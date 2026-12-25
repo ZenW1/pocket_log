@@ -13,7 +13,6 @@ import '../pocket_log_controller.dart';
 import 'pocket_log_item.dart';
 import 'pocket_log_strings.dart';
 import 'pocket_log_style.dart';
-import 'pocket_log_theme.dart';
 import 'pages/home_page.dart';
 import 'widgets/pocket_log_scope.dart';
 import 'widgets/pocket_log_button.dart';
@@ -310,7 +309,10 @@ class _PocketLogOverlayState extends State<PocketLogOverlay>
         final key = (brightness, style.seedColor);
         if (_ownThemeKey != key) {
           _ownThemeKey = key;
-          _ownTheme = pocketLogTheme(brightness, style.seedColor);
+          _ownTheme = ThemeData(
+            colorSchemeSeed: style.seedColor,
+            brightness: brightness,
+          );
         }
         return _ownTheme;
       };

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -138,6 +139,9 @@ class PocketLogConsole {
 
   /// Adds a line. Does nothing while the tool is disabled.
   ///
+  /// A [message] that is a map or a list is stored as JSON, which the Console
+  /// page shows formatted. Anything else becomes its `toString()`.
+  ///
   /// [level] defaults to info, or to error with [isError]. An [error] and
   /// [stackTrace] are added below the message; [tag] names the source, such
   /// as a logger:
@@ -155,13 +159,14 @@ class PocketLogConsole {
     StackTrace? stackTrace,
   }) {
     if (!_isEnabled()) return;
-    final text = StringBuffer('$message');
+    final sanitizer = _sanitizer();
+    final text = StringBuffer(_json(message, sanitizer) ?? '$message');
     if (error != null) text.write('\n$error');
     if (stackTrace != null) text.write('\n$stackTrace');
     entries.insert(
       0,
       ConsoleEntry(
-        message: _sanitizer().text(text.toString()),
+        message: sanitizer.text(text.toString()),
         createdAt: DateTime.now(),
         level: level,
         isError: isError,
@@ -169,6 +174,18 @@ class PocketLogConsole {
       ),
     );
     entries.trimTo(maxEntries, newestFirst: true);
+  }
+
+  /// A clean copy of [message] as JSON, or `null` when it is better as text.
+  static String? _json(Object? message, PocketLogSanitizer sanitizer) {
+    if (message is! Map && message is! Iterable) return null;
+    try {
+      final copy = sanitizer.snapshot(message);
+      if (copy is String) return copy; // Bytes, described in words.
+      return jsonEncode(copy);
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Removes every line.

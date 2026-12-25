@@ -51,8 +51,9 @@ class PocketLogItem {
   /// The tile's label.
   final String title;
 
-  /// The colour of the square behind the icon; grey when omitted. Apple's
-  /// system colours switch to their dark variants in dark mode.
+  /// The colour of the tile and of the square behind its icon; the theme's
+  /// primary colour when omitted. Apple's system colours switch to their dark
+  /// variants in dark mode.
   final Color? color;
 
   /// Runs when the tile is tapped. [context] is inside the sheet.

@@ -3,6 +3,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../pocket_log_theme.dart';
 import '../widgets/pocket_log_page.dart';
 import '../widgets/pocket_log_scope.dart';
 
@@ -46,24 +47,30 @@ class PocketLogNavigationPage extends StatelessWidget {
                   final isOverlay = observer.isOverlayRoute(route);
                   return Card.filled(
                     margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                    color: colors.surfaceContainerLowest,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    color: colors.primary.withValues(alpha: 0.1),
                     child: ListTile(
                       leading: Icon(
                         isOverlay
                             ? Icons.chat_bubble_outline_rounded
                             : Icons.web_asset_rounded,
-                        color: colors.primary,
+                        color: iconBlue(context),
                       ),
                       title: Text(observer.labelOf(route)),
-                      subtitle: Text(
-                          isOverlay ? strings.dialogOrSheet : strings.page),
-                      trailing: index == 0
-                          ? Text(strings.top,
-                              style: TextStyle(color: colors.primary))
-                          : null,
+                      subtitle: Text.rich(TextSpan(
+                        text: isOverlay ? strings.dialogOrSheet : strings.page,
+                        children: [
+                          if (index == 0) ...[
+                            const TextSpan(text: '  ·  '),
+                            TextSpan(
+                              text: strings.top,
+                              style: TextStyle(
+                                color: colors.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
+                      )),
                     ),
                   );
                 },

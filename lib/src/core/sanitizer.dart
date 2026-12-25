@@ -15,9 +15,9 @@ import 'package:flutter/foundation.dart';
 /// PocketLog.instance.sanitizer = const PocketLogSanitizer(redact: true);
 /// ```
 ///
-/// Copies are also capped ([maxTextLength], [maxItems], [maxNodes]), so a
-/// multi-megabyte response costs a bounded amount of work on the UI thread
-/// and of memory.
+/// Copies are also capped ([maxTextLength], [maxJsonLength], [maxItems],
+/// [maxNodes]), so a multi-megabyte response costs a bounded amount of work on
+/// the UI thread and of memory.
 ///
 /// Subclass it to add your own rules; override [isSensitiveKey] for field
 /// names, or [text] for free text.
@@ -29,8 +29,9 @@ class PocketLogSanitizer {
     this.sensitiveKeys = defaultSensitiveKeys,
     this.sensitiveKeyFragments = defaultSensitiveKeyFragments,
     this.redactedText = '[REDACTED]',
-    this.maxDepth = 12,
+    this.maxDepth = 32,
     this.maxTextLength = 50000,
+    this.maxJsonLength = 1024 * 1024,
     this.maxItems = 1000,
     this.maxNodes = 20000,
   });
@@ -53,9 +54,13 @@ class PocketLogSanitizer {
   /// How deep [snapshot] descends before giving up on a nested value.
   final int maxDepth;
 
-  /// Longer text is cut to this many characters, and a longer JSON string is
-  /// kept as text instead of being decoded.
+  /// Longer text is cut to this many characters.
   final int maxTextLength;
+
+  /// A JSON string up to this many characters is decoded and shown as a tree,
+  /// which [maxItems] and [maxNodes] then cap. A longer one is kept as text,
+  /// cut to [maxTextLength].
+  final int maxJsonLength;
 
   /// The most entries copied from one map or list; the rest are summarised.
   final int maxItems;
@@ -153,12 +158,13 @@ class PocketLogSanitizer {
     }
     if (value is String) {
       final trimmed = value.trimLeft();
-      if (value.length <= maxTextLength &&
+      if (value.length <= maxJsonLength &&
           (trimmed.startsWith('{') || trimmed.startsWith('['))) {
         try {
           return _snapshot(jsonDecode(value), depth + 1, budget);
-        } on FormatException {
-          // Not JSON after all; fall through to plain text.
+        } catch (_) {
+          // Not JSON after all, or nested so deep that decoding it overflows
+          // the stack on the web; fall through to plain text.
         }
       }
       return text(value);
@@ -182,23 +188,54 @@ class PocketLogSanitizer {
   String text(String value) {
     value = _cap(value);
     if (!redact) return value;
-    return value
-        .replaceAll(
-          RegExp(r'\b(?:Bearer|Basic)\s+\S+', caseSensitive: false),
-          redactedText,
-        )
-        .replaceAll(
-          RegExp(r'\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+'),
-          redactedText,
-        )
-        .replaceAllMapped(
-          RegExp(
-            r'''(?<![a-zA-Z0-9_.-])([a-zA-Z][a-zA-Z0-9_.-]*)(["']?\s*[:=]\s*)("[^"\r\n]*"|'[^'\r\n]*'|[^\s,;&}]+)''',
+    return _redactPairs(
+      value
+          .replaceAll(
+            // Up to a space, or a quote that ends the string around it.
+            RegExp(
+                r'''\b(?:Bearer|Basic)\s+\S+?(?=\\{0,8}["'](?:[\s,;:}\]]|$)|\s|$)''',
+                caseSensitive: false),
+            redactedText,
+          )
+          .replaceAll(
+            RegExp(r'\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+'),
+            redactedText,
           ),
-          (match) => isSensitiveKey(match[1]!)
-              ? '${match[1]}${match[2]}$redactedText'
-              : match[0]!,
-        );
+    );
+  }
+
+  static final _key = RegExp(
+      r'''(?<![a-zA-Z0-9_.-])([a-zA-Z][a-zA-Z0-9_.-]*)(\\{0,8}["']|)\s*[:=]\s*''');
+
+  /// A quoted string (whose last backslash may be part of the text, or whose
+  /// quotes are escaped in JSON within JSON), or everything up to a separator.
+  /// The closing quote of a string the pair itself sits in is left alone.
+  static final _pairValue = RegExp(
+    r'''"(?:\\.|[^"\\\r\n])*"|"[^"\r\n]*"'''
+    r'''|'(?:\\.|[^'\\\r\n])*'|'[^'\r\n]*[']'''
+    r'''|(\\{1,8}["'])[^\r\n]*?(?<!\\)\1(?=[\s,;}\]]|$)'''
+    r'''|[^\s,;&}]*[^\s,;&}"'\\]''',
+  );
+  static final _quote = RegExp(r'''\\*["']''');
+
+  /// Hides the value of every `key=value` or `"key": "value"` whose key is
+  /// sensitive. Other keys are stepped over without their value, which may
+  /// hold pairs of its own: `Response: {"token": "abc"}`.
+  String _redactPairs(String value) {
+    final out = StringBuffer();
+    var done = 0;
+    for (final key in _key.allMatches(value)) {
+      if (key.start < done || !isSensitiveKey(key[1]!)) continue;
+      final secret = _pairValue.matchAsPrefix(value, key.end)?[0];
+      if (secret == null) continue;
+      // Quoted like the value, or like its key, so JSON stays JSON.
+      final quote = _quote.matchAsPrefix(secret)?[0] ?? key[2]!;
+      out
+        ..write(value.substring(done, key.end))
+        ..write('$quote$redactedText$quote');
+      done = key.end + secret.length;
+    }
+    return '$out${value.substring(done)}';
   }
 
   /// [value] as a URL, with user info and sensitive query values removed.

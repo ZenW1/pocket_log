@@ -59,6 +59,8 @@ class PocketLogStrings {
     this.copyAsJson = 'Copy as JSON',
     this.exportFailed = _exportFailed,
     this.entryCount = _entryCount,
+    this.moreLines = _moreLines,
+    this.emptyBody = 'Empty',
     this.someOf = _someOf,
     this.failedCount = _failedCount,
     this.pendingCount = _pendingCount,
@@ -236,6 +238,12 @@ class PocketLogStrings {
 
   /// `12 entries`.
   final String Function(int count) entryCount;
+
+  /// Opens the rest of a long JSON body, such as "80 more lines".
+  final String Function(int count) moreLines;
+
+  /// Beside a heading whose body, or headers, were empty.
+  final String emptyBody;
 
   /// `3 of 12`, when a filter hides some.
   final String Function(int shown, int total) someOf;
@@ -481,6 +489,8 @@ class PocketLogStrings {
   static String _toolFailed(String title, Object error) =>
       '"$title" failed: $error';
   static String _exportFailed(Object error) => 'Export failed: $error';
+  static String _moreLines(int count) =>
+      count == 1 ? '1 more line' : '$count more lines';
   static String _entryCount(int count) =>
       count == 1 ? '1 entry' : '$count entries';
   static String _someOf(int shown, int total) => '$shown of $total';

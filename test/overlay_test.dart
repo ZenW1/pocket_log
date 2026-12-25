@@ -71,7 +71,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('/users'), findsWidgets);
-    await tester.tap(find.text('/users').first);
+    await tester.tap(find.textContaining('/users').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Request Info'), findsOneWidget);
@@ -154,7 +154,7 @@ void main() {
     await tester.tap(find.text('Routes'));
     await tester.pumpAndSettle();
     expect(find.text('/'), findsOneWidget);
-    expect(find.text('Top'), findsOneWidget);
+    expect(find.textContaining('Top', findRichText: true), findsOneWidget);
   });
 
   testWidgets('the console page shows logged lines', (tester) async {

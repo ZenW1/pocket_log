@@ -189,6 +189,10 @@ final longStrings = PocketLogStrings(
       'Sehr lange Übersetzung hide $name Donaudampfschifffahrtsgesellschaft',
   exportFailed: (error) =>
       'Sehr lange Übersetzung exportFailed $error Donaudampfschifffahrtsgesellschaft',
+  moreLines: (count) =>
+      'Sehr lange Übersetzung moreLines $count Donaudampfschifffahrtsgesellschaft',
+  emptyBody:
+      'Sehr lange Übersetzung emptyBody Donaudampfschifffahrtsgesellschaftskapitän',
   entryCount: (count) =>
       'Sehr lange Übersetzung entryCount $count Donaudampfschifffahrtsgesellschaft',
   someOf: (shown, total) =>

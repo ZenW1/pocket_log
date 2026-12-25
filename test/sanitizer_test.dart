@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:pocket_log/pocket_log.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -61,6 +63,33 @@ void main() {
       expect(on.text('got $jwt back'), 'got [REDACTED] back');
       expect(on.text('password=hunter2&page=2'), 'password=[REDACTED]&page=2');
       expect(off.text('password=hunter2'), 'password=hunter2');
+    });
+
+    test('JSON inside text is still JSON once its secrets are gone', () {
+      final body = {
+        'token': r'a"b\c',
+        'pin': 1234,
+        'header': 'Bearer abc.def',
+        'note': 'kept',
+      };
+      final out = on.text('Response: ${jsonEncode(body)}');
+      expect(jsonDecode(out.substring('Response: '.length)), {
+        'token': '[REDACTED]',
+        'pin': '[REDACTED]',
+        'header': '[REDACTED]',
+        'note': 'kept',
+      });
+    });
+
+    test('secrets after an ordinary key, or inside a string, are found', () {
+      expect(on.text('Response: {"token":"abc"}'),
+          'Response: {"token":"[REDACTED]"}');
+      expect(on.text('login: password=hunter2'), 'login: password=[REDACTED]');
+      expect(on.text('{"msg":"token: abc","n":1}'),
+          '{"msg":"token: [REDACTED]","n":1}');
+      expect(on.text("password=it's-me&n=1"), 'password=[REDACTED]&n=1');
+      expect(on.text('token: "abc'), isNot(contains('abc')));
+      expect(on.text('token='), 'token=');
     });
 
     test('redacts sensitive query parameters and user info in URLs', () {

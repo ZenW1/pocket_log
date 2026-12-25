@@ -30,11 +30,12 @@ enum PocketLogHomeLayout {
 
 /// Which theme the panel uses.
 enum PocketLogThemeMode {
-  /// The tool's own theme, light or dark to match the app. The default.
+  /// The tool's own theme, light or dark to match the app.
   /// [PocketLogStyle.theme] is used instead when given.
   auto,
 
-  /// The host app's theme (or [PocketLogStyle.theme] when given).
+  /// The host app's theme (or [PocketLogStyle.theme] when given). The
+  /// default.
   inherit,
 
   /// A light theme of the tool's own, whatever the app uses.
@@ -152,9 +153,9 @@ class PocketLogStyle {
   const PocketLogStyle({
     this.presentation = PocketLogPresentation.bottomSheet,
     this.homeLayout = PocketLogHomeLayout.grid,
-    this.themeMode = PocketLogThemeMode.auto,
+    this.themeMode = PocketLogThemeMode.inherit,
     this.theme,
-    this.seedColor = const Color(0xFF0088FF),
+    this.seedColor = Colors.indigo,
     this.button = const PocketLogButtonStyle(),
     this.initialSheetSize = 0.7,
     this.minSheetSize = 0.25,
@@ -184,8 +185,8 @@ class PocketLogStyle {
   /// [PocketLogThemeMode.inherit].
   final ThemeData? theme;
 
-  /// The accent of the tool's own theme: buttons, links and selection.
-  /// Apple's system blue by default.
+  /// The colour the tool's own theme is built from, with every
+  /// [PocketLogThemeMode] but [PocketLogThemeMode.inherit].
   final Color seedColor;
 
   /// How the floating button looks and moves.

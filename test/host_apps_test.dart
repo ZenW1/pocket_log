@@ -26,12 +26,12 @@ Future<void> _exercise(WidgetTester tester, PocketLog tool) async {
   await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField), 'users');
   await tester.pumpAndSettle();
-  await tester.tap(find.text('/users').first);
+  await tester.tap(find.textContaining('/users').last);
   await tester.pumpAndSettle();
   expect(find.text('Request Info'), findsOneWidget);
 
   // The copy menu needs an Overlay and MaterialLocalizations.
-  await tester.tap(find.byIcon(Icons.copy_rounded));
+  await tester.tap(find.byTooltip('Copy'));
   await tester.pumpAndSettle();
   expect(find.text('Copy as cURL'), findsOneWidget);
   // Escape steps back one page inside the panel: here, the menu.

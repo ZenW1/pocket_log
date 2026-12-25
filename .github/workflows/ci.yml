@@ -37,7 +37,7 @@ jobs:
 
       - name: Check formatting
         if: matrix.flutter == 'stable'
-        run: dart format --output=none --set-exit-if-changed lib test example/lib example/test
+        run: dart format --output=none --set-exit-if-changed .
 
       - name: Analyze
         # Older releases lack newer lints and deprecations; only errors count.
@@ -78,8 +78,12 @@ jobs:
       - name: Publish dry run
         run: dart pub publish --dry-run
 
+      # pana checks the screenshots with these; without them it takes 10 points.
+      - name: Install WebP tools
+        run: sudo apt-get update && sudo apt-get install -y webp
+
       - name: pana (pub.dev score)
         run: |
           dart pub global activate pana
-          # Fails when more than 10 of the pub.dev points are missing.
-          dart pub global run pana --no-warning --exit-code-threshold 10 .
+          # Fails when any pub.dev point is missing.
+          dart pub global run pana --no-warning --exit-code-threshold 0 .

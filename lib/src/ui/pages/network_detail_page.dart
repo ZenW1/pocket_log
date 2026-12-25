@@ -2,12 +2,17 @@
 // Flutter releases before 3.47.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../core/json.dart';
 import '../../network/network_log_entry.dart';
-import '../widgets/pocket_log_page.dart';
+import '../pocket_log_strings.dart';
+import '../pocket_log_theme.dart';
+import '../widgets/card_sliver.dart';
+import '../widgets/copy_text.dart';
+import '../widgets/entry_card.dart';
 import '../widgets/json_view.dart';
-import '../widgets/network_log_tile.dart';
+import '../widgets/partial_selection_area.dart';
+import '../widgets/pocket_log_page.dart';
 import '../widgets/pocket_log_scope.dart';
 
 /// Everything one entry recorded: headers, bodies, error and call site.
@@ -17,15 +22,6 @@ class PocketLogNetworkDetailPage extends StatelessWidget {
 
   /// The entry shown; the page updates as it changes.
   final NetworkLogEntry entry;
-
-  Future<void> _copy(BuildContext context, String text, String what) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!context.mounted) return;
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text(PocketLogScope.stringsOf(context).copied(what))));
-  }
 
   Future<void> _resend(BuildContext context, HttpLogEntry entry) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -44,8 +40,9 @@ class PocketLogNetworkDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final entry = this.entry;
     final strings = PocketLogScope.stringsOf(context);
-    return PocketLogPage(
-      title: Text(strings.requestInfo),
+    return PartialSelectionArea(
+        child: PocketLogPage(
+      title: SelectionContainer.disabled(child: Text(strings.requestInfo)),
       actions: [
         if (entry is HttpLogEntry && entry.resend != null)
           IconButton(
@@ -57,12 +54,12 @@ class PocketLogNetworkDetailPage extends StatelessWidget {
           icon: const Icon(Icons.copy_rounded),
           tooltip: strings.copy,
           onSelected: (value) => switch (value) {
-            'curl' when entry is HttpLogEntry => _copy(
+            'curl' when entry is HttpLogEntry => copyText(
                 context,
                 entry.toCurl(),
                 'cURL',
               ),
-            _ => _copy(context, entry.toMarkdown(), 'Markdown'),
+            _ => copyText(context, entry.toMarkdown(), 'Markdown'),
           },
           itemBuilder: (_) => [
             PopupMenuItem(
@@ -73,108 +70,141 @@ class PocketLogNetworkDetailPage extends StatelessWidget {
         ),
       ],
       slivers: [
-        SliverToBoxAdapter(
-          child: ListenableBuilder(
-            listenable: entry,
-            builder: (context, _) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
+        ListenableBuilder(
+          listenable: entry,
+          builder: (context, _) => SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
                   padding: const EdgeInsets.fromLTRB(4, 8, 10, 4),
-                  child: NetworkLogTile(entry: entry),
+                  // The list may shorten these; here they are whole.
+                  child: EntryCard(entry: entry, full: true),
                 ),
-                ..._sections(context),
-              ],
-            ),
+              ),
+              ..._sections(context),
+            ],
           ),
         ),
       ],
-    );
+    ));
   }
 
+  /// The body comes last: it alone has no length limit.
   List<Widget> _sections(BuildContext context) {
     final entry = this.entry;
-    final error = entry.error;
     final strings = PocketLogScope.stringsOf(context);
     return [
-      if (error != null)
+      if (entry.error case final error?)
         _Section(
+          key: const ValueKey('error'),
           title: strings.error,
+          value: error,
           tint: Theme.of(context).colorScheme.error,
-          child: SelectableText(
+          child: Text(
             error,
             style: TextStyle(
               fontSize: 11,
+              height: 1.4,
               color: Theme.of(context).colorScheme.error,
+            ),
+          ),
+        ),
+      if (entry.callSite case final callSite?)
+        _Section(
+          key: const ValueKey('callSite'),
+          title: strings.callSite,
+          value: callSite,
+          collapsed: true,
+          child: _LtrText(
+            TextSpan(text: callSite),
+            style: const TextStyle(
+              fontSize: 10,
+              fontFamily: 'monospace',
+              fontFamilyFallback: ['Menlo', 'Courier', 'Courier New'],
             ),
           ),
         ),
       ...switch (entry) {
         HttpLogEntry() => [
-            _Section(
-              title: strings.requestHeaders,
-              collapsed: true,
-              child: JsonView(value: entry.requestHeaders),
-            ),
-            _Section(
-                title: strings.requestBody,
-                child: JsonView(value: entry.payload)),
-            if (entry.responseHeaders != null)
-              _Section(
-                title: strings.responseHeaders,
-                collapsed: true,
-                child: JsonView(value: entry.responseHeaders),
-              ),
-            _Section(
-              title: strings.responseBody,
-              child: entry.isPending
-                  ? Text(strings.waitingForAnswerLong)
-                  : JsonView(value: entry.response),
-            ),
+            _headers(
+                'requestHeaders', strings.requestHeaders, entry.requestHeaders),
+            _body('requestBody', strings.requestBody, entry.payload),
+            if (entry.responseHeaders case final headers?)
+              _headers('responseHeaders', strings.responseHeaders, headers),
+            _response(strings, entry.response),
           ],
         SocketRequestLogEntry() => [
             _Section(
-                title: strings.namespace,
-                child: SelectableText(entry.namespace)),
-            _Section(
-                title: strings.requestBody,
-                child: JsonView(value: entry.payload)),
-            _Section(
-              title: strings.responseBody,
-              child: entry.isPending
-                  ? Text(strings.waitingForAnswerLong)
-                  : JsonView(value: entry.response),
+              key: const ValueKey('namespace'),
+              title: strings.namespace,
+              value: entry.namespace,
+              child: _LtrText(TextSpan(text: entry.namespace)),
             ),
+            _body('requestBody', strings.requestBody, entry.payload),
+            _response(strings, entry.response),
           ],
         EventLogEntry() => [
-            _Section(
-                title: strings.receivedData,
-                child: JsonView(value: entry.data)),
+            _body('receivedData', strings.receivedData, entry.data),
           ],
       },
-      if (entry.callSite case final callSite?)
-        _Section(
-          title: strings.callSite,
-          collapsed: true,
-          child: SelectableText(
-            callSite,
-            style: const TextStyle(fontSize: 10, fontFamily: 'monospace'),
-          ),
-        ),
     ];
   }
+
+  Widget _headers(String key, String title, Map<String, dynamic>? headers) =>
+      _Section(
+        key: ValueKey(key),
+        title: title,
+        value: headers == null || headers.isEmpty ? null : headers,
+        collapsed: true,
+      );
+
+  Widget _body(String key, String title, Object? value) =>
+      _Section(key: ValueKey(key), title: title, value: value);
+
+  Widget _response(PocketLogStrings strings, Object? response) => _Section(
+        key: const ValueKey('responseBody'),
+        title: strings.responseBody,
+        value: response,
+        child: entry.isPending ? Text(strings.waitingForAnswerLong) : null,
+      );
 }
 
+/// Text that reads left to right in every language, such as a URL, but
+/// starts on the side the rest of the page does.
+class _LtrText extends StatelessWidget {
+  const _LtrText(this.span, {this.style});
+
+  final TextSpan span;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) => Text.rich(
+        span,
+        style: style,
+        textDirection: TextDirection.ltr,
+        textAlign: Directionality.of(context) == TextDirection.rtl
+            ? TextAlign.right
+            : TextAlign.left,
+      );
+}
+
+/// A heading over a card, which it shows and hides. The content is [child],
+/// or [value] as JSON; with neither, the heading says it is empty.
 class _Section extends StatefulWidget {
   const _Section({
+    super.key,
     required this.title,
-    required this.child,
+    required this.value,
+    this.child,
     this.collapsed = false,
     this.tint,
   });
 
   final String title;
-  final Widget child;
+
+  /// What the copy button copies; no button while `null` or empty.
+  final Object? value;
+  final Widget? child;
   final bool collapsed;
   final Color? tint;
 
@@ -187,54 +217,103 @@ class _SectionState extends State<_Section> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final tint = widget.tint;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
+    final value = widget.value;
+    final child = widget.child;
+    final hasValue = value != null && value != '';
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: SelectionContainer.disabled(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      widget.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
+              padding: const EdgeInsetsDirectional.only(start: 10, end: 0),
+              child: hasValue || child != null
+                  ? _heading(context, hasValue)
+                  : _emptyHeading(context),
+            ),
+          ),
+        ),
+        if (_expanded && (hasValue || child != null))
+          CardSliver(
+            tint: widget.tint,
+            sliver: child == null
+                ? JsonSliver(value: value)
+                : SliverToBoxAdapter(child: child),
+          ),
+      ],
+    );
+  }
+
+  Widget _title(BuildContext context) => Flexible(
+        child: Text(
+          widget.title,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+
+  Widget _heading(BuildContext context, bool canCopy) {
+    final strings = PocketLogScope.stringsOf(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Semantics(
+            button: true,
+            expanded: _expanded,
+            child: InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Row(
+                  children: [
+                    _title(context),
+                    const SizedBox(width: 2),
+                    Icon(
+                      _expanded ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+                      size: 24,
                     ),
-                  ),
-                  Icon(
-                    _expanded ? Icons.arrow_drop_up : Icons.arrow_drop_down,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
-          if (_expanded)
-            Card.filled(
-              margin: EdgeInsets.zero,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              color: tint == null
-                  ? colors.surfaceContainerLowest
-                  : Color.alphaBlend(tint.withValues(alpha: 0.08),
-                      colors.surfaceContainerLowest),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: widget.child,
-              ),
+        ),
+        if (canCopy)
+          IconButton(
+            tooltip: '${strings.copy}: ${widget.title}',
+            icon: const Icon(Icons.copy_rounded),
+            iconSize: 18,
+            color: iconBlue(context),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-        ],
-      ),
+            onPressed: () =>
+                copyText(context, copyableJson(widget.value), widget.title),
+          ),
+      ],
     );
   }
+
+  Widget _emptyHeading(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          children: [
+            _title(context),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                PocketLogScope.stringsOf(context).emptyBody,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
 }

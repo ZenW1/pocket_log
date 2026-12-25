@@ -9,7 +9,7 @@ import '../../export/export.dart';
 import '../../pocket_log_controller.dart';
 import '../../network/network_filter.dart';
 import '../../network/network_log_entry.dart';
-import '../pocket_log_theme.dart';
+import '../pocket_log_strings.dart';
 import '../widgets/format.dart';
 import '../widgets/pocket_log_page.dart';
 import '../widgets/pocket_log_scope.dart';
@@ -62,12 +62,7 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final logger = PocketLogScope.toolOf(context).network;
-    final strings = PocketLogScope.stringsOf(context);
-    return PocketLogPage(
-      title: TextField(
+  Widget _searchField(PocketLogStrings strings) => TextField(
         controller: _search,
         textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
@@ -75,21 +70,37 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
           isDense: true,
           filled: true,
           prefixIcon: const Icon(Icons.search),
+          prefixIconConstraints:
+              const BoxConstraints(minWidth: 40, minHeight: 48),
           border: OutlineInputBorder(
             borderSide: BorderSide.none,
             borderRadius: BorderRadius.circular(50),
           ),
+          suffixIconConstraints: const BoxConstraints(),
           suffixIcon: ListenableBuilder(
             listenable: _search,
             builder: (context, _) => _search.text.isEmpty
                 ? const SizedBox.shrink()
                 : IconButton(
-                    icon: const Icon(Icons.close_rounded),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 40, height: 48),
                     onPressed: _search.clear,
                   ),
           ),
         ),
-      ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final logger = PocketLogScope.toolOf(context).network;
+    final strings = PocketLogScope.stringsOf(context);
+    // Large text and narrow screens leave no room for it between the buttons.
+    final searchBelow = MediaQuery.sizeOf(context).width < 340 ||
+        MediaQuery.textScalerOf(context).scale(100) > 130;
+    return PocketLogPage(
+      title: searchBelow ? Text(strings.network) : _searchField(strings),
       actions: [
         _ExportMenu(tool: PocketLogScope.toolOf(context)),
         IconButton(
@@ -106,6 +117,14 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
         ),
       ],
       slivers: [
+        // Outside the builder below, so typing keeps the focus.
+        if (searchBelow)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: _searchField(strings),
+            ),
+          ),
         ListenableBuilder(
           listenable: Listenable.merge([
             logger.logs,
@@ -152,35 +171,18 @@ class _PocketLogNetworkPageState extends State<PocketLogNetworkPage> {
               slivers: [
                 SliverToBoxAdapter(child: header),
                 SliverPadding(
-                  // An inset grouped list, as in iOS Settings.
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  sliver: SliverList.separated(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 8, 8),
+                  sliver: SliverList.builder(
                     itemCount: entries.length,
-                    separatorBuilder: (context, _) => ColoredBox(
-                      color:
-                          Theme.of(context).colorScheme.surfaceContainerLowest,
-                      child: const Divider(indent: 16),
-                    ),
                     itemBuilder: (context, index) {
                       final entry = entries[index];
-                      const radius = Radius.circular(12);
-                      return ClipRRect(
+                      return Padding(
                         key: ObjectKey(entry),
-                        borderRadius: BorderRadius.vertical(
-                          top: index == 0 ? radius : Radius.zero,
-                          bottom: index == entries.length - 1
-                              ? radius
-                              : Radius.zero,
-                        ),
-                        child: ColoredBox(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerLowest,
-                          child: NetworkLogTile(
-                            entry: entry,
-                            onTap: () => _openDetail(context, entry),
-                            onLongPress: () => _confirmHide(context, entry),
-                          ),
+                        padding: const EdgeInsets.only(top: 6),
+                        child: NetworkLogTile(
+                          entry: entry,
+                          onTap: () => _openDetail(context, entry),
+                          onLongPress: () => _confirmHide(context, entry),
                         ),
                       );
                     },
@@ -274,29 +276,17 @@ class _FilterBar extends StatelessWidget {
       ..sort();
     final stats = PocketLogNetworkStats.of(shown);
     final strings = PocketLogScope.stringsOf(context);
-    final style = TextStyle(
-      fontSize: 12,
-      color: colors.onSurfaceVariant,
-      fontFeatures: tabularFigures,
-    );
+    final style = TextStyle(fontSize: 11, color: colors.onSurfaceVariant);
 
     Widget chip(String label, bool selected, VoidCallback onTap,
             {Color? tint}) =>
         Padding(
           padding: const EdgeInsets.only(right: 6),
           child: FilterChip(
-            label: Text(
-              label,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected ? colors.onPrimary : colors.onSurface,
-                  ),
-            ),
+            label: Text(label, style: const TextStyle(fontSize: 11)),
             selected: selected,
             onSelected: (_) => onTap(),
-            selectedColor: tint ?? colors.primary,
-            side: BorderSide.none,
+            selectedColor: tint?.withValues(alpha: 0.2),
             visualDensity: VisualDensity.compact,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             padding: EdgeInsets.zero,
@@ -305,7 +295,7 @@ class _FilterBar extends StatelessWidget {
 
     final slowest = stats.slowest;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+      padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -334,12 +324,15 @@ class _FilterBar extends StatelessWidget {
                   child: Text(
                     strings.slowest(formatDuration(
                         PocketLogNetworkStats.durationOf(slowest)!)),
-                    style: style.copyWith(color: colors.primary),
+                    style: style.copyWith(
+                      color: colors.primary,
+                      decoration: TextDecoration.underline,
+                    ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Row(
             children: [
               Expanded(

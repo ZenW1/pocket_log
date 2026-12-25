@@ -6,6 +6,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocket_log/pocket_log.dart';
+import 'package:pocket_log/src/ui/pages/network_detail_page.dart';
+import 'package:pocket_log/src/ui/widgets/network_log_tile.dart';
 
 import 'long_strings.dart';
 
@@ -37,13 +39,33 @@ void _fill(PocketLog tool) {
       .fail('boom', statusCode: 503);
   tool.network.startHttp(method: 'GET', url: 'https://api.example.com/pending');
   tool.network.logEvent(source: 'FCM', event: 'push', data: {'id': 1});
+  tool.network.startHttp(
+    method: 'OPTIONS',
+    url: 'https://a-very-long-host-name.staging.internal.example.com/'
+        '${'segment/' * 20}?filter=${'x' * 200}',
+    headers: {'x-long': 'y' * 200},
+    payload: {
+      'deep': [
+        {'nested': 'word ' * 60}
+      ]
+    },
+  )
+    ..simulation = 'fake 503 after a long delay of many seconds'
+    ..fail('A long error ${'that goes on ' * 20}', statusCode: 503);
   tool.network.simulator.rules.add(const PocketLogSimulationRule(
       pattern: '/x', method: 'POST', statusCode: 503, body: 'down'));
   tool.console
     ..log('debug line', level: PocketLogLevel.debug, tag: 'net')
     ..log('info line', tag: 'auth')
     ..log('warn line', level: PocketLogLevel.warning)
-    ..log('error line', isError: true);
+    ..log('error line', isError: true)
+    ..log(
+        'Response: ${jsonEncode({
+              'items': [
+                for (var i = 0; i < 30; i++) {'id': i, 'name': 'name ' * 20}
+              ]
+            })}',
+        tag: 'a-very-long-logger-name-from-some-package');
 }
 
 Widget _app(PocketLog tool,
@@ -80,17 +102,37 @@ Future<List<String>> _visitAll(WidgetTester tester, PocketLog tool) async {
     tool.open(feature: f);
     await tester.pumpAndSettle();
     collect(f.name);
+    final list = find
+        .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down)
+        .first;
     if (f == PocketLogFeature.network) {
-      // Long translations make the tiles tall: scroll the entry into view.
-      final entry = find.text('/x', skipOffstage: false);
-      await tester.scrollUntilVisible(entry.first, 200,
-          scrollable: find
-              .byWidgetPredicate((w) =>
-                  w is Scrollable && w.axisDirection == AxisDirection.down)
-              .first);
-      await tester.tap(entry.first);
-      await tester.pumpAndSettle();
-      collect('network detail');
+      for (final method in ['OPTIONS', 'GET']) {
+        // Long translations make the tiles tall: scroll the entry into view.
+        final entry = find.byWidgetPredicate((w) =>
+            w is NetworkLogTile &&
+            switch (w.entry) {
+              HttpLogEntry(method: final m, :final url) =>
+                m == method && !url.endsWith('/pending'),
+              _ => false,
+            });
+        await tester.scrollUntilVisible(entry, 100, scrollable: list);
+        await tester.ensureVisible(entry);
+        await tester.pumpAndSettle();
+        collect('network, scrolled');
+        await tester.tap(entry);
+        await tester.pumpAndSettle();
+        expect(find.byType(PocketLogNetworkDetailPage), findsOneWidget);
+        collect('$method detail');
+        for (var i = 0; i < 8; i++) {
+          await tester.drag(
+              find.byType(CustomScrollView).last, const Offset(0, -400));
+          await tester.pump();
+        }
+        collect('$method detail, scrolled');
+        tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+        await tester.pumpAndSettle();
+      }
     }
     tool.close();
     await tester.pumpAndSettle();
@@ -104,17 +146,22 @@ void main() {
     ('70-char', longStrings)
   ]) {
     for (final dir in TextDirection.values) {
-      testWidgets('320px wide, $label translations, $dir: no overflow',
-          (tester) async {
-        tester.view.physicalSize = const Size(320, 640);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        final tool = PocketLog(enabled: true);
-        _fill(tool);
-        await tester.pumpWidget(_app(tool, strings: strings, dir: dir));
-        final problems = await _visitAll(tester, tool);
-        expect(problems, isEmpty);
-      });
+      for (final scale in [1.0, 2.0]) {
+        testWidgets(
+            '320px wide, ${scale}x, $label translations, $dir: no overflow',
+            (tester) async {
+          tester.view.physicalSize = const Size(320, 640);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final tool = PocketLog(enabled: true);
+          _fill(tool);
+          await tester.pumpWidget(_app(tool, strings: strings, dir: dir));
+          final problems = await _visitAll(tester, tool);
+          expect(problems, isEmpty);
+        });
+      }
     }
   }
 
@@ -235,7 +282,7 @@ void main() {
     await tester.pumpWidget(_app(tool));
     tool.open(feature: PocketLogFeature.network);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('/r').first);
+    await tester.tap(find.textContaining('/r').last);
     await tester.pumpAndSettle();
     for (var i = 0; i < 2; i++) {
       await tester.runAsync(() async {

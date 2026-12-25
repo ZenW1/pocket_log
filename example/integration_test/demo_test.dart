@@ -59,9 +59,10 @@ void main() {
     // Network log, then one request's details.
     await tap(find.text('Network'), after: 1500);
     await shot('03_network');
-    await tap(find.text('/posts/1').last, after: 1500);
+    await tap(find.textContaining('/posts/1').last, after: 1500);
     await shot('04_detail');
-    await tester.drag(find.byType(CustomScrollView).last, const Offset(0, -400));
+    await tester.drag(
+        find.byType(CustomScrollView).last, const Offset(0, -400));
     await wait(1500);
     await back();
     await back();

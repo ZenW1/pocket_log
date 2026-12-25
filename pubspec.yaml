@@ -2,7 +2,7 @@ name: pocket_log
 description: >-
   In-app debug panel for Flutter: network inspector for Dio and http with HAR
   export and fault simulation, console, routes, app info and custom tools.
-version: 0.2.0
+version: 0.3.0
 homepage: https://github.com/ZenW1/pocket_log
 repository: https://github.com/ZenW1/pocket_log
 issue_tracker: https://github.com/ZenW1/pocket_log/issues
@@ -17,15 +17,15 @@ screenshots:
   - description: The example app making requests, then the panel's Network, Console and Simulate pages.
     path: doc/demo/demo.gif
   - description: The panel's home, over the app.
-    path: doc/demo/panel.png
-  - description: Network log with timing summary and filters.
-    path: doc/demo/network.png
-  - description: Console lines with levels and tags.
-    path: doc/demo/console.png
-  - description: Simulate page, offline switched on.
-    path: doc/demo/simulate.png
-  - description: A request failed by the offline simulation.
-    path: doc/demo/offline.png
+    path: doc/screenshots/home.png
+  - description: Network log with timing summary, filters and search.
+    path: doc/screenshots/network.png
+  - description: One request in full, with its secrets redacted.
+    path: doc/screenshots/detail.png
+  - description: Console lines with levels, tags and formatted JSON.
+    path: doc/screenshots/console.png
+  - description: Simulate page, with a delay and rules.
+    path: doc/screenshots/simulate.png
 
 environment:
   sdk: ^3.6.0
@@ -42,6 +42,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  dart_meteor: ^4.1.0
   flutter_lints: ">=5.0.0 <7.0.0"
   get: ^4.7.3
   go_router: ">=14.0.0 <19.0.0"

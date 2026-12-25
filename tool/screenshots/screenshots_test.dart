@@ -121,7 +121,7 @@ PocketLog _sampleTool() {
     ..log('GET /v1/cart failed: 503 Service Unavailable',
         level: PocketLogLevel.error, tag: 'api')
     ..log('Retrying in 2s', level: PocketLogLevel.warning, tag: 'api')
-    ..log('Push received: order_shipped', tag: 'push');
+    ..log('Push received: {"orderId":"A-1029","carrier":"DHL"}', tag: 'push');
 
   network.simulator
     ..delay.value = const Duration(seconds: 1)

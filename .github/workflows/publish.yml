@@ -40,5 +40,11 @@ jobs:
           fi
 
       - run: flutter pub get
+
+      # pub.dev takes 10 points off for one unformatted file.
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed .
+
+      - run: flutter analyze
       - run: flutter test
       - run: dart pub publish --force

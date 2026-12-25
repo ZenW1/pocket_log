@@ -3,6 +3,9 @@
 /// Implement it over whatever storage the app already uses, or use
 /// `PocketLogFileStore` from `package:pocket_log/pocket_log_io.dart`.
 abstract class PocketLogStore {
+  /// Lets a store extend this class instead of implementing it.
+  const PocketLogStore();
+
   /// The last saved text, or `null` when nothing was saved.
   Future<String?> read();
 
