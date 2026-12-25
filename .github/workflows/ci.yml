@@ -78,6 +78,10 @@ jobs:
       - name: Publish dry run
         run: dart pub publish --dry-run
 
+      # pana checks the screenshots with these; without them it takes 10 points.
+      - name: Install WebP tools
+        run: sudo apt-get update && sudo apt-get install -y webp
+
       - name: pana (pub.dev score)
         run: |
           dart pub global activate pana
