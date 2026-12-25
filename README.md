@@ -8,7 +8,8 @@ opens a panel with:
   timing and the screen that made it. Filter by errors, method or host, search,
   resend a request, copy as Markdown or cURL, export the session as a HAR file
   for Chrome DevTools. GraphQL requests show their operation name. WebSocket
-  traffic, push notifications and other events can be logged too.
+  traffic, Meteor methods and subscriptions, push notifications and other
+  events can be logged too.
 - **Simulate**: go offline, slow every request down, or make one endpoint
   answer 500, without touching the server.
 - **Console**: `debugPrint` output, uncaught errors and your own logger's
@@ -38,7 +39,7 @@ outside debug builds, and the log can survive a crash.
 
 ```yaml
 dependencies:
-  pocket_log: ^0.2.0
+  pocket_log: ^0.3.0
 ```
 
 ## Quick start
@@ -81,7 +82,7 @@ what was already logged is kept. `PocketLogOverlay(enabled: …)` still exists
 to show or hide the button alone; when omitted it follows the switch.
 
 Large responses are capped before they are stored (`maxTextLength`,
-`maxItems`, `maxNodes` on `PocketLogSanitizer`), so a multi-megabyte body
+`maxJsonLength`, `maxItems`, `maxNodes` on `PocketLogSanitizer`), so a multi-megabyte body
 costs a bounded amount of work on the UI thread.
 
 ## Works in any app
@@ -140,8 +141,8 @@ PocketLogOverlay(
   style: const PocketLogStyle(
     presentation: PocketLogPresentation.adaptive, // bottomSheet | fullScreen | sidePanel | adaptive
     homeLayout: PocketLogHomeLayout.list,         // grid | list
-    themeMode: PocketLogThemeMode.dark,           // auto | inherit | light | dark
-    seedColor: Colors.teal,                   // accent of the tool's own theme
+    themeMode: PocketLogThemeMode.dark,           // inherit | auto | light | dark
+    seedColor: Colors.teal,                   // for the tool's own theme
     initialSheetSize: 0.6,
     snapSheetSizes: [0.4, 0.8],
     sidePanelWidth: 420,
@@ -162,10 +163,10 @@ PocketLogOverlay(
 )
 ```
 
-By default (`auto`) the panel has its own look, after iOS: Apple's system
-colours on grouped backgrounds, in light or dark to match the app. `light` and `dark`
-fix it; `seedColor` sets its accent. `inherit` uses the app's theme instead,
-and a `style.theme` you pass is used as given.
+By default (`inherit`) the panel uses your app's theme, or the `style.theme`
+you pass. `light`, `dark` and `auto` (light or dark to match the app) give it
+a theme of its own, built from `seedColor`. The Console is always dark, and
+the icons keep their colours.
 Both styles have `copyWith`.
 
 ### Keyboard
@@ -272,6 +273,113 @@ socket.onAny((event, data) =>
 final call = network.startSocketRequest(event: 'join', payload: {'room': 4});
 socket.emitWithAck('join', {'room': 4}, ack: call.complete);
 ```
+
+### Meteor (dart_meteor)
+
+PocketLog doesn't depend on `dart_meteor`; the app adds this class, a
+`MeteorClient` that logs as it goes:
+
+```dart
+import 'package:dart_meteor/dart_meteor.dart';
+import 'package:pocket_log/pocket_log.dart';
+
+/// A [MeteorClient] that logs its method calls, subscriptions and connection
+/// status to PocketLog's Network page.
+class LoggedMeteorClient extends MeteorClient {
+  LoggedMeteorClient.connect({required super.url}) : super.connect() {
+    status().listen((status) => _network.logEvent(
+          source: 'meteor',
+          event: status.status.name,
+          data: status.reason,
+          baseUrl: connection.url,
+        ));
+  }
+
+  final _network = PocketLog.instance.network;
+
+  @override
+  Future<dynamic> call(String name, {List<dynamic> args = const []}) =>
+      _track(name, args, () => super.call(name, args: args));
+
+  @override
+  Future<dynamic> apply(String name, List<dynamic> args) =>
+      _track(name, args, () => super.apply(name, args));
+
+  Future<dynamic> _track(
+    String name,
+    List<dynamic> args,
+    Future<dynamic> Function() send,
+  ) async {
+    final entry = _network.startSocketRequest(
+      event: name,
+      namespace: 'method',
+      baseUrl: connection.url,
+      payload: args,
+    );
+    try {
+      final result = await send();
+      entry.complete(result);
+      return result;
+    } catch (error) {
+      entry.fail(_message(error));
+      rethrow;
+    }
+  }
+
+  @override
+  SubscriptionHandler subscribe(
+    String name, {
+    List<dynamic> args = const [],
+    Function Function(dynamic error)? onStop,
+    Function? onReady,
+  }) {
+    final entry = _network.startSocketRequest(
+      event: name,
+      namespace: 'subscription',
+      baseUrl: connection.url,
+      payload: args,
+    );
+    return super.subscribe(
+      name,
+      args: args,
+      onReady: () {
+        // Sent again after every reconnect; the first one counts.
+        if (entry.isPending) entry.complete('ready');
+        return onReady?.call();
+      },
+      onStop: (error) {
+        if (error != null) {
+          entry.fail(_message(error));
+        } else {
+          _network.logEvent(
+            source: 'meteor',
+            event: '$name stopped',
+            baseUrl: connection.url,
+          );
+        }
+        onStop?.call(error);
+        return () {};
+      },
+    );
+  }
+
+  // Meteor's own one-line message, such as `Not allowed [403]`.
+  static Object _message(Object error) => switch (error) {
+        MeteorError(message: final String message) => message,
+        {'message': final String message} => message,
+        _ => error,
+      };
+}
+```
+
+Then connect with `LoggedMeteorClient.connect(url: …)` where the app used
+`MeteorClient.connect(url: …)`; nothing else changes. Method calls, logins
+included, show their arguments, result or error, and timing; subscriptions
+show when they are ready or why the server refused them; connection changes
+arrive as events. Passwords and login tokens are redacted outside debug
+builds, like any other secret. Documents added to or removed from
+collections are not logged, and Simulate does not slow or fail Meteor
+traffic.
 
 ### Anything else
 
@@ -576,5 +684,5 @@ simulator; it prints `DEMO_SHOT <name>` at each moment worth a screenshot:
 cd example && flutter test integration_test/demo_test.dart -d <simulator id>
 ```
 
-Releases publish from a version tag (`v0.2.0`) through GitHub Actions; see
+Releases publish from a version tag (`v0.3.0`) through GitHub Actions; see
 `.github/workflows/publish.yml`.

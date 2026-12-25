@@ -4,11 +4,24 @@
 import 'package:flutter/material.dart';
 
 import '../../core/json.dart';
+import '../pages/json_page.dart';
+import 'json_row.dart';
+import 'partial_selection_area.dart';
+import 'pocket_log_scope.dart';
 
 /// Pretty-printed, syntax-highlighted, selectable JSON.
-class JsonView extends StatelessWidget {
+///
+/// Every line wraps under its own start, so nothing is cut off. Past
+/// [maxLines], a last row opens the whole value on its own page.
+class JsonView extends StatefulWidget {
   /// Shows [value] as JSON at [fontSize].
-  const JsonView({super.key, required this.value, this.fontSize = 11});
+  const JsonView({
+    super.key,
+    required this.value,
+    this.fontSize = 11,
+    this.maxLines = 300,
+    this.title = 'JSON',
+  });
 
   /// Any JSON-like value; it is pretty-printed for display.
   final Object? value;
@@ -16,8 +29,14 @@ class JsonView extends StatelessWidget {
   /// The text size.
   final double fontSize;
 
-  /// Highlighting is skipped above this many characters, where a regex pass
-  /// would stall the frame.
+  /// The most lines shown in place; the rest open on their own page.
+  final int maxLines;
+
+  /// The title of the page that shows the whole value.
+  final String title;
+
+  /// Highlighting is skipped for a line above this many characters, where a
+  /// regex pass would stall the frame.
   static const highlightLimit = 100000;
 
   static final _token = RegExp(
@@ -27,15 +46,13 @@ class JsonView extends StatelessWidget {
   /// Splits [json] into coloured spans.
   static List<TextSpan> highlight(String json, Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    // Xcode's default theme: keys plain, strings red, numbers blue (amber
-    // in dark), literals as keywords.
-    final keyColor = dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
+    final keyColor = dark ? const Color(0xFF9CDCFE) : const Color(0xFF0451A5);
     final stringColor =
-        dark ? const Color(0xFFFC6A5D) : const Color(0xFFC41A16);
+        dark ? const Color(0xFFCE9178) : const Color(0xFFA31515);
     final numberColor =
-        dark ? const Color(0xFFD0BF69) : const Color(0xFF1C00CF);
+        dark ? const Color(0xFFB5CEA8) : const Color(0xFF098658);
     final literalColor =
-        dark ? const Color(0xFFFC5FA3) : const Color(0xFF9B2393);
+        dark ? const Color(0xFF569CD6) : const Color(0xFF0000FF);
 
     final spans = <TextSpan>[];
     var last = 0;
@@ -67,20 +84,114 @@ class JsonView extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final text = value is String ? value as String : prettyJson(value);
-    final style = TextStyle(
-      fontSize: fontSize,
-      fontFamily: 'monospace',
-      fontFamilyFallback: const ['Menlo', 'Courier', 'Courier New'],
-      color: Theme.of(context).colorScheme.onSurface,
-    );
-    if (value is String || text.length > highlightLimit) {
-      return SelectableText(text, style: style);
-    }
-    return SelectableText.rich(
-      TextSpan(children: highlight(text, Theme.of(context).brightness)),
-      style: style,
-    );
+  State<JsonView> createState() => _JsonViewState();
+}
+
+class _JsonViewState extends State<JsonView> {
+  late JsonRows _rows = JsonRows(widget.value);
+
+  @override
+  void didUpdateWidget(JsonView old) {
+    super.didUpdateWidget(old);
+    final value = widget.value;
+    // The app may have changed the same map in place; text can't change.
+    final unchanged =
+        identical(old.value, value) && (value is String || value is RawJson);
+    if (!unchanged) _rows = JsonRows(value);
   }
+
+  void _openAll() => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => JsonPage(value: widget.value, title: widget.title),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final hidden = _rows.length - widget.maxLines;
+    final rows = Directionality(
+      // JSON reads left to right in every language.
+      textDirection: TextDirection.ltr,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final line in _rows.lines.take(widget.maxLines))
+            JsonRow(line: line, step: _rows.step, fontSize: widget.fontSize),
+        ],
+      ),
+    );
+    // Scrolls only where the height is limited, such as in a dialog.
+    final content = SingleChildScrollView(
+      primary: false,
+      child: hidden <= 0
+          ? rows
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [rows, _more(context, hidden)],
+            ),
+    );
+    if (SelectionContainer.maybeOf(context) != null) return content;
+    return hidden <= 0
+        ? SelectionArea(child: content)
+        : PartialSelectionArea(child: content);
+  }
+
+  Widget _more(BuildContext context, int hidden) => SelectionContainer.disabled(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: _openAll,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  PocketLogScope.stringsOf(context).moreLines(hidden),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// All of [value] as JSON in a scroll view, building only the lines on
+/// screen. Put a [PartialSelectionArea] around the page to make it selectable.
+class JsonSliver extends StatefulWidget {
+  /// Shows [value] as JSON.
+  const JsonSliver({super.key, required this.value});
+
+  /// Any JSON-like value.
+  final Object? value;
+
+  @override
+  State<JsonSliver> createState() => _JsonSliverState();
+}
+
+class _JsonSliverState extends State<JsonSliver> {
+  late JsonRows _rows = JsonRows(widget.value);
+
+  @override
+  void didUpdateWidget(JsonSliver old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.value, widget.value)) _rows = JsonRows(widget.value);
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        // JSON reads left to right in every language.
+        textDirection: TextDirection.ltr,
+        child: SliverList.builder(
+          itemCount: _rows.length,
+          itemBuilder: (_, index) =>
+              JsonRow(line: _rows.lines[index], step: _rows.step),
+        ),
+      );
 }

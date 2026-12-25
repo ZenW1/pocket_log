@@ -5,9 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../../console/pocket_log_console.dart';
+import '../../core/json.dart';
+import '../pocket_log_strings.dart';
 import '../pocket_log_theme.dart';
 import '../widgets/pocket_log_scope.dart';
 import '../widgets/format.dart';
+import '../widgets/json_view.dart';
 
 /// The captured console, newest line first, with search that steps through
 /// every match.
@@ -21,7 +24,6 @@ class PocketLogConsolePage extends StatefulWidget {
 
 class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
   final _search = TextEditingController();
-  late PocketLogTones _tones;
   final _scroll = ItemScrollController();
   final _positions = ItemPositionsListener.create();
 
@@ -76,12 +78,22 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
     if (_showScrollToTop == atTop) setState(() => _showScrollToTop = !atTop);
   }
 
+  /// The part of [entry] that matches [query], in lower case. Formatted JSON
+  /// has a space after each colon that the line itself may not have.
+  static String? _needle(ConsoleEntry entry, String query) {
+    if (query.isEmpty) return null;
+    final text = entry.message.toLowerCase();
+    if (text.contains(query)) return query;
+    final compact = query.replaceAll('": ', '":');
+    return text.contains(compact) ? compact : null;
+  }
+
   List<int> _matchesOf(String query) {
     final entries = _console.visibleEntries;
     return <int>[
       if (query.isNotEmpty)
         for (var i = 0; i < entries.length; i++)
-          if (entries[i].message.toLowerCase().contains(query)) i,
+          if (_needle(entries[i], query) != null) i,
     ];
   }
 
@@ -127,15 +139,16 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
     });
   }
 
-  List<TextSpan> _highlight(String text, Color base, bool isCurrent) {
-    if (_query.isEmpty) {
+  List<TextSpan> _highlight(
+      String text, Color base, bool isCurrent, String? needle) {
+    if (needle == null) {
       return [TextSpan(text: text, style: TextStyle(color: base))];
     }
     final lower = text.toLowerCase();
     final spans = <TextSpan>[];
     var start = 0;
     while (start < text.length) {
-      final index = lower.indexOf(_query, start);
+      final index = lower.indexOf(needle, start);
       if (index == -1) {
         spans.add(TextSpan(
             text: text.substring(start), style: TextStyle(color: base)));
@@ -150,15 +163,15 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
       }
       spans.add(
         TextSpan(
-          text: text.substring(index, index + _query.length),
+          text: text.substring(index, index + needle.length),
           style: TextStyle(
-            color: _tones.ink,
+            color: Colors.black,
             backgroundColor:
-                _tones.warning.withValues(alpha: isCurrent ? 0.45 : 0.2),
+                isCurrent ? Colors.orange : Colors.lightGreenAccent,
           ),
         ),
       );
-      start = index + _query.length;
+      start = index + needle.length;
     }
     return spans;
   }
@@ -167,84 +180,107 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
   Widget build(BuildContext context) {
     final console = _console;
     final strings = PocketLogScope.stringsOf(context);
-    final tones = _tones = PocketLogTones.of(context);
-    final page = Theme.of(context).colorScheme.surfaceContainerLowest;
-    return Scaffold(
-      backgroundColor: page,
-      appBar: AppBar(
-        backgroundColor: page,
-        title: _searching
-            ? TextField(
-                controller: _search,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: strings.searchLogs,
-                  filled: false,
-                  border: InputBorder.none,
-                ),
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _runSearch(),
-              )
-            : Text(strings.console),
-        actions: [
-          if (_searching) ...[
-            if (_matches.isNotEmpty)
-              Center(
-                child: Text(
-                  '${_current + 1}/${_matches.length}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: tones.muted,
-                    fontFeatures: tabularFigures,
-                  ),
-                ),
+    final icons = IconThemeData(
+        color: AppleColors.resolve(AppleColors.blue, Brightness.dark));
+    // A terminal: dark whatever the panel's theme.
+    return Theme(
+      data: _dark,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF111111),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF1E1E1E),
+          foregroundColor: Colors.white,
+          iconTheme: icons,
+          actionsIconTheme: icons,
+          title: Text(strings.console),
+          actions: [
+            if (_searching) ...[
+              IconButton(
+                tooltip: strings.previousMatch,
+                icon: const Icon(Icons.keyboard_arrow_up),
+                onPressed: _matches.isEmpty ? null : () => _step(-1),
               ),
-            IconButton(
-              tooltip: strings.previousMatch,
-              icon: const Icon(Icons.keyboard_arrow_up),
-              onPressed: _matches.isEmpty ? null : () => _step(-1),
-            ),
-            IconButton(
-              tooltip: strings.nextMatch,
-              icon: const Icon(Icons.keyboard_arrow_down),
-              onPressed: _matches.isEmpty ? null : () => _step(1),
-            ),
-            IconButton(
-              tooltip: strings.closeSearch,
-              icon: const Icon(Icons.close),
-              onPressed: _closeSearch,
-            ),
-          ] else ...[
-            _LevelMenu(
-              console: console,
-              onChanged: () {
-                if (_query.isNotEmpty) _runSearch();
-              },
-            ),
-            IconButton(
-              tooltip: strings.search,
-              icon: const Icon(Icons.search),
-              onPressed: () => setState(() => _searching = true),
-            ),
-            IconButton(
-              tooltip: strings.clearConsole,
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () {
-                console.clear();
-                _closeSearch();
-              },
+              IconButton(
+                tooltip: strings.nextMatch,
+                icon: const Icon(Icons.keyboard_arrow_down),
+                onPressed: _matches.isEmpty ? null : () => _step(1),
+              ),
+              IconButton(
+                tooltip: strings.closeSearch,
+                icon: const Icon(Icons.close),
+                onPressed: _closeSearch,
+              ),
+            ] else ...[
+              _LevelMenu(
+                console: console,
+                onChanged: () {
+                  if (_query.isNotEmpty) _runSearch();
+                },
+              ),
+              IconButton(
+                tooltip: strings.search,
+                icon: const Icon(Icons.search),
+                onPressed: () => setState(() => _searching = true),
+              ),
+              IconButton(
+                tooltip: strings.clearConsole,
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () {
+                  console.clear();
+                  _closeSearch();
+                },
+              ),
+            ],
+          ],
+        ),
+        floatingActionButton: _showScrollToTop
+            ? FloatingActionButton.small(
+                tooltip: strings.scrollToNewest,
+                onPressed: () => _jumpTo(0),
+                child: const Icon(Icons.arrow_upward),
+              )
+            : null,
+        body: Column(
+          children: [
+            if (_searching) _searchField(strings),
+            Expanded(
+              // Keeps the list, and where it was, when search opens.
+              key: const ValueKey('lines'),
+              child: _lines(console, strings),
             ),
           ],
-        ],
+        ),
       ),
-      floatingActionButton: _showScrollToTop
-          ? FloatingActionButton.small(
-              tooltip: strings.scrollToNewest,
-              onPressed: () => _jumpTo(0),
-              child: const Icon(Icons.arrow_upward),
-            )
-          : null,
-      body: ListenableBuilder(
+    );
+  }
+
+  Widget _searchField(PocketLogStrings strings) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: TextField(
+          controller: _search,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: strings.searchLogs,
+            isDense: true,
+            suffixIconConstraints: const BoxConstraints(),
+            suffixIcon: _matches.isEmpty
+                ? null
+                : Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 12),
+                    child: Text(
+                      '${_current + 1}/${_matches.length}',
+                      style:
+                          const TextStyle(fontSize: 12, color: Colors.white70),
+                    ),
+                  ),
+          ),
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _runSearch(),
+        ),
+      );
+
+  Widget _lines(PocketLogConsole console, PocketLogStrings strings) =>
+      ListenableBuilder(
         listenable: Listenable.merge([console.entries, console.minLevel]),
         builder: (context, _) {
           final entries = console.visibleEntries;
@@ -253,7 +289,7 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
               child: Text(
                 strings
                     .noLinesAtLevel(strings.levelName(console.minLevel.value)),
-                style: TextStyle(color: tones.muted),
+                style: const TextStyle(color: Colors.white70),
               ),
             );
           }
@@ -264,7 +300,7 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
                 child: Text(
                   strings.consoleEmpty,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: tones.muted),
+                  style: const TextStyle(color: Colors.white70),
                 ),
               ),
             );
@@ -280,53 +316,98 @@ class _PocketLogConsolePageState extends State<PocketLogConsolePage> {
               final entry = entries[index];
               final isCurrent = _current != -1 && _matches[_current] == index;
               return Padding(
-                padding: EdgeInsets.fromLTRB(16, index == 0 ? 8 : 2, 16, 2),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                 child: Opacity(
                   // Lines from the previous session are dimmed.
                   opacity: entry.restored ? 0.55 : 1,
-                  child: SelectableText.rich(
-                    TextSpan(
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        height: 1.45,
-                        fontFamily: 'monospace',
-                        fontFamilyFallback: ['Menlo', 'Courier', 'Courier New'],
-                      ),
-                      children: [
-                        TextSpan(
-                          text: '${formatClock(entry.createdAt)}  ',
-                          style: TextStyle(color: tones.muted),
-                        ),
-                        if (entry.tag case final tag?)
-                          TextSpan(
-                            text: '[$tag] ',
-                            style: TextStyle(
-                              color: tones
-                                  .textOn(tones.system(AppleColors.indigo)),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ..._highlight(entry.message,
-                            levelColor(tones, entry.level), isCurrent),
-                      ],
-                    ),
-                  ),
+                  child: _line(entry, isCurrent),
                 ),
               );
             },
           );
         },
+      );
+
+  Widget _line(ConsoleEntry entry, bool isCurrent) {
+    final color = levelColor(entry.level);
+    // A match shows the raw line, so the match is never out of sight.
+    final needle = _needle(entry, _query);
+    final parts =
+        needle == null ? _partsOf(entry) : [(text: entry.message, json: null)];
+    final first = parts.first;
+    final text = SelectableText.rich(
+      TextSpan(
+        style: _lineStyle,
+        children: [
+          TextSpan(
+            text: '[${formatClock(entry.createdAt)}]> ',
+            style: TextStyle(
+              // JSON has colours of its own, so the time shows the level.
+              color: first.json != null && entry.level >= PocketLogLevel.warning
+                  ? color
+                  : Colors.yellow,
+            ),
+          ),
+          if (entry.tag case final tag?)
+            TextSpan(
+              text: '[$tag] ',
+              style: const TextStyle(color: Colors.cyanAccent),
+            ),
+          ..._highlight(
+              first.json == null ? first.text : first.text.trimRight(),
+              color,
+              isCurrent,
+              needle),
+        ],
       ),
+    );
+    if (first.json == null) return text;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        text,
+        for (final (index, part) in parts.indexed) ...[
+          if (index > 0 && part.text.trim().isNotEmpty)
+            SelectableText(part.text.trim(),
+                style: _lineStyle.copyWith(color: color)),
+          if (part.json case final json?)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                  start: 12, top: 2, bottom: 2),
+              child: JsonView(
+                value: json,
+                fontSize: 10,
+                maxLines: 20,
+                title: PocketLogScope.stringsOf(context).console,
+              ),
+            ),
+        ],
+      ],
     );
   }
 }
 
+final _dark =
+    ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark);
+
+const _lineStyle = TextStyle(
+  fontSize: 10,
+  fontFamily: 'monospace',
+  fontFamilyFallback: ['Menlo', 'Courier', 'Courier New'],
+);
+
+/// What [splitJson] found, so each line is searched once.
+final _split = Expando<List<JsonPart>>();
+
+List<JsonPart> _partsOf(ConsoleEntry entry) =>
+    _split[entry] ??= splitJson(entry.message);
+
 /// The text colour of a console line at [level].
-Color levelColor(PocketLogTones tones, PocketLogLevel level) => switch (level) {
-      PocketLogLevel.debug => tones.muted,
-      PocketLogLevel.info => tones.ink,
-      PocketLogLevel.warning => tones.warning,
-      PocketLogLevel.error => tones.error,
+Color levelColor(PocketLogLevel level) => switch (level) {
+      PocketLogLevel.debug => Colors.white54,
+      PocketLogLevel.info => Colors.white,
+      PocketLogLevel.warning => Colors.amberAccent,
+      PocketLogLevel.error => Colors.redAccent,
     };
 
 /// Picks the least serious level the console shows.
@@ -346,9 +427,7 @@ class _LevelMenu extends StatelessWidget {
         initialValue: min,
         icon: Icon(
           Icons.filter_list_rounded,
-          color: min == PocketLogLevel.debug
-              ? null
-              : levelColor(PocketLogTones.of(context), min),
+          color: min == PocketLogLevel.debug ? null : levelColor(min),
         ),
         onSelected: (level) {
           console.minLevel.value = level;

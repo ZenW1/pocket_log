@@ -161,10 +161,29 @@ void main() {
       expect(out, contains('15 more characters'));
     });
 
-    test('a JSON string past the limit is kept as text, not decoded', () {
-      const sanitizer = PocketLogSanitizer(maxTextLength: 20);
+    test('a JSON string past maxJsonLength is kept as text, not decoded', () {
+      const sanitizer = PocketLogSanitizer(maxJsonLength: 20);
       final body = jsonEncode({'items': List.filled(50, 'abc')});
       expect(sanitizer.snapshot(body), isA<String>());
+    });
+
+    test('a JSON string longer than maxTextLength is still shown as a tree',
+        () {
+      const sanitizer = PocketLogSanitizer(redact: true);
+      final body = jsonEncode({
+        'rows': [
+          for (var i = 0; i < 900; i++)
+            {'id': i, 'note': 'some text that is long $i', 'token': 'secret'},
+        ],
+      });
+      expect(body.length, greaterThan(sanitizer.maxTextLength));
+      final rows = (sanitizer.snapshot(body) as Map)['rows'] as List;
+      expect(rows, hasLength(900));
+      expect(rows.last, {
+        'id': 899,
+        'note': 'some text that is long 899',
+        'token': '[REDACTED]',
+      });
     });
 
     test('long lists and maps are summarised', () {

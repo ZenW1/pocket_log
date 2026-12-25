@@ -1,3 +1,36 @@
+## 0.3.0
+
+- **The look of 0.1.1 is back, with the icons of 0.2.0.** Tinted home tiles,
+  request cards with one labelled fact a line, a black Console and the app's
+  own theme; the icons keep their coloured squares and blue buttons.
+- **Changed since 0.2.0:** `themeMode` is `inherit` by default again and
+  `seedColor` is `Colors.indigo`, as in 0.1.1. `PocketLogThemeMode.auto`
+  stays as an option. JSON has its 0.1.1 colours. A custom tile's `color`
+  tints the whole tile again as well as the square behind its icon.
+- **Long text is no longer hidden.** A request's page shows the full URL,
+  event name and source. Network cards shorten the middle of a long URL, not
+  its end. Home tiles grow to fit their title and keep their number of
+  columns with large text. The Console's search has a row of its own, and so
+  does Network's on narrow screens or with large text.
+- **JSON is easier to read.** Wrapped lines keep their indentation, long
+  bodies build as you scroll, and every section of a request has its own copy
+  button. An empty body says "Empty" instead of `null`.
+- JSON strings of more than 50,000 characters were shown as raw, cut text.
+  They are now formatted up to `maxJsonLength` (1 MB), a new field of
+  `PocketLogSanitizer`. `maxTextLength` now only cuts text, and `maxDepth`
+  is 32 instead of 12.
+- **The Console formats JSON** inside a line, exactly as it was written, and
+  opens long JSON on its own page. `console.log` stores a map or list as
+  JSON.
+- **Security fix:** with redaction on, the first secret of JSON after a
+  prefix, such as `Response: {"token":"abc"}`, was not redacted in text.
+  Redacted JSON also stays valid JSON now.
+- `JsonView` has the optional `maxLines` and `title`; past 300 lines a row
+  opens the rest. New strings: `emptyBody` and `moreLines`.
+- README: a recipe for logging `dart_meteor` method calls, subscriptions
+  and connection status, with no new dependency for PocketLog. A test runs
+  it against a fake Meteor server, so it stays correct.
+
 ## 0.2.0
 
 - **A new look, after iOS.** The panel has its own theme with Apple's
